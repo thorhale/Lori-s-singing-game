@@ -62,10 +62,14 @@ jobs:
           node-version: 22
           cache: npm
 
+      # cache: gradle keeps Gradle's downloaded build tools between runs, so a
+      # build barely touches Maven Central — a cold build once failed there
+      # with "429 Too Many Requests".
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Install
         run: npm ci
