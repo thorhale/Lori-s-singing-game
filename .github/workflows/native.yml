@@ -52,7 +52,7 @@ jobs:
     env:
       # Absolute path without '..': actions/cache rejects relative segments, and
       # silently skipped saving the key when this path contained one.
-      KEY_DIR: ${{ runner.temp }}/lori-signing
+      KEY_DIR: ${{ github.workspace }}/.signing
       ANDROID_KEY_ALIAS: lori
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
@@ -83,7 +83,7 @@ jobs:
       - name: Restore the signing key
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/lori-signing
+          path: ${{ github.workspace }}/.signing
           key: lori-android-signing-key-v1
 
       - name: Prepare the signing key
