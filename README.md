@@ -49,7 +49,10 @@ until you nail it.
 **Website:** <https://thorhale.github.io/Lori-s-singing-game/>
 
 **Android app (.apk) — always the newest version:**
-<https://github.com/thorhale/Lori-s-singing-game/releases/latest/download/lori-singing-game.apk>
+<https://thorhale.github.io/Lori-s-singing-game/lori-singing-game.apk>
+(also on the [Android app release](https://github.com/thorhale/Lori-s-singing-game/releases/tag/android);
+the website copy is the one to use on a phone — github.com links often open in
+the GitHub app or an in-app browser and never download).
 
 ### Installing on a phone
 
