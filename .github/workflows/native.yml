@@ -50,7 +50,9 @@ jobs:
     name: Build APK
     runs-on: ubuntu-latest
     env:
-      KEY_DIR: ${{ github.workspace }}/../signing
+      # Absolute path without '..': actions/cache rejects relative segments, and
+      # silently skipped saving the key when this path contained one.
+      KEY_DIR: ${{ github.workspace }}/.signing
       ANDROID_KEY_ALIAS: lori
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
@@ -62,10 +64,14 @@ jobs:
           node-version: 22
           cache: npm
 
+      # cache: gradle keeps Gradle's downloaded build tools between runs, so a
+      # build barely touches Maven Central — a cold build once failed there
+      # with "429 Too Many Requests".
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Install
         run: npm ci
@@ -77,7 +83,7 @@ jobs:
       - name: Restore the signing key
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/../signing
+          path: ${{ github.workspace }}/.signing
           key: lori-android-signing-key-v1
 
       - name: Prepare the signing key
