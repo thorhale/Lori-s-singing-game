@@ -12,6 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Sing!">
+  <meta name="app-version" content="__BUILD_VERSION__">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
@@ -41,6 +42,17 @@
         <button id="btn-welcome-settings" class="btn ghost">Settings</button>
       </div>
       <p id="mic-error" class="error hidden"></p>
+      <div id="install-banner" class="install-banner hidden" role="region" aria-label="Install the app">
+        <div class="install-text">
+          <strong id="install-title">Install the app</strong>
+          <span id="install-sub">Opens full screen and works offline.</span>
+        </div>
+        <div class="install-actions">
+          <button id="install-go" class="btn tiny hidden">Install</button>
+          <a id="install-apk" class="btn tiny hidden" href="#" rel="noopener">Android app</a>
+          <button id="install-dismiss" class="btn tiny ghost" aria-label="Not now">✕</button>
+        </div>
+      </div>
       <p class="credits">Piano sound: Salamander Grand Piano by Alexander Holm (CC-BY)</p>
     </section>
 
@@ -236,6 +248,12 @@
     <p class="aum-sub">every line, sounding from its centre</p>
   </div>
 
+  <!-- "New version ready" toast -->
+  <div id="toast" class="toast hidden" role="status">
+    <span class="toast-text"></span>
+    <button class="toast-action btn tiny"></button>
+  </div>
+
   <!-- Settings sheet -->
   <div id="settings-sheet" class="sheet hidden">
     <div class="sheet-body">
@@ -250,6 +268,7 @@
       </label>
       <button id="btn-settings-range" class="btn ghost">Redo my range finder</button>
       <button id="btn-settings-close" class="btn primary">Done</button>
+      <p id="app-version" class="credits"></p>
     </div>
   </div>
 

@@ -1,0 +1,12 @@
+{
+  "appId": "com.thorhale.lorisinginggame",
+  "appName": "Lori's Singing Game",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0f0e0c",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

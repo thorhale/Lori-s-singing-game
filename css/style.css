@@ -582,3 +582,30 @@ body.mirror-mode .vignette {
 @media (prefers-reduced-motion: reduce) { .aum-word, .aum-sub { animation-duration: 0.01s; animation-fill-mode: none; } }
 body.finale main { opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
 body.finale #torus-canvas { opacity: 1; filter: none; }
+
+/* ------------------------------------------------------- install + updates */
+.install-banner {
+  width: 100%; max-width: 340px; display: flex; align-items: center; gap: var(--s3);
+  background: var(--glass); border: 1px solid var(--hair-2); border-radius: var(--r-md);
+  padding: var(--s3); text-align: left;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.install-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.install-text strong { font-family: var(--serif-display); color: var(--gold); font-size: 0.85rem; letter-spacing: 0.08em; }
+.install-text span { font-family: var(--serif-text); color: var(--muted); font-size: 0.98rem; line-height: 1.25; }
+.install-actions { display: flex; gap: var(--s1); align-items: center; }
+.install-actions a.btn { text-decoration: none; }
+.install-actions .btn.ghost { width: 32px; padding: 0; }
+
+.toast {
+  /* Centred with insets, not a transform: the slide-in animation animates
+     transform and would otherwise push the toast off-screen. */
+  position: fixed; left: var(--s4); right: var(--s4); margin: 0 auto;
+  bottom: max(var(--s5), env(safe-area-inset-bottom)); z-index: 20; max-width: 420px;
+  display: flex; align-items: center; gap: var(--s3);
+  background: linear-gradient(180deg, rgba(40, 35, 26, 0.97), rgba(22, 20, 15, 0.97));
+  border: 1px solid var(--hair-2); border-radius: var(--r-md); padding: var(--s3) var(--s4);
+  box-shadow: var(--shadow-pop); animation: sheet-up 0.35s ease both;
+}
+.toast-text { flex: 1; font-family: var(--serif-text); font-size: 1.1rem; color: var(--ink); }
+.toast-action { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: #2a2012; border-color: transparent; }

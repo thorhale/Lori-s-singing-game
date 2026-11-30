@@ -30,30 +30,62 @@ until you nail it.
   centre. On a piano the black keys are arranged symmetrically around D (and
   G♯/A♭), so each line on the star starts at D, climbs one side with sharps
   and falls down the mirror side with flats: chromatic, whole tones, minor
-  thirds, major thirds, fifths & fourths, and the tritone on the mirror axis.
+  thirds, major thirds, fifths & fourths, the tritone on the mirror axis, and
+  **chord twins** — D major mirrored around D is G minor, the fold that pairs
+  every major chord with a minor one.
   Both sides meet again (mostly on G♯ = A♭). Sing a line and its cells light
-  up one by one; light all six to unlock the **AUM finale**, where every line
+  up one by one; light all seven to unlock the **AUM finale**, where every line
   sounds faster and faster until they fuse into one hum on D and the star
   folds back into the torus.
-- **Installable & offline** — add it to your home screen; a service worker
-  caches everything (piano samples included) so it plays without a network.
-- No build step: plain HTML, CSS, and JavaScript. Three.js is vendored in
+- **Installable & offline** — an Android app (.apk), or install the website
+  from Chrome/Safari; everything (piano samples included) is cached so it plays
+  without a network, and new versions arrive automatically.
+- Plain HTML, CSS and JavaScript; the only "build" is `npm run build`, which
+  copies the site into `www/` and stamps the version. Three.js is vendored in
   `vendor/three/` (MIT), so it works offline too.
 
 ## Playing it
 
-The microphone requires a secure (HTTPS) page, so the easiest way to play on a
-phone or tablet is GitHub Pages:
+**Website:** <https://thorhale.github.io/Lori-s-singing-game/>
 
-1. In this repository: **Settings → Pages → Deploy from branch → `main`**.
-2. Open `https://<your-username>.github.io/Lori-s-singing-game/` on the device.
-3. Tap **Let’s sing!** and allow microphone access.
+**Android app (.apk) — always the newest version:**
+<https://github.com/thorhale/Lori-s-singing-game/releases/latest/download/lori-singing-game.apk>
 
-To run locally instead: `python3 -m http.server` in the repo folder, then open
-`http://localhost:8000` (localhost counts as secure, so the mic works).
+### Installing on a phone
+
+- **Android app:** open the .apk link above on the phone, tap the download,
+  and allow installing from your browser if Android asks. Later versions install
+  right over it (your progress stays).
+- **Android, from Chrome instead:** open the website → ⋮ → *Install app*. It
+  becomes a real app in the app drawer and works offline. (The welcome screen
+  also offers both.)
+- **iPhone (Safari):** open the website → Share → *Add to Home Screen*.
 
 Tips: sing “oooh” or “aaah” with a steady tone, in a quiet room, and keep the
 device fairly close.
+
+### How updates reach you (same scheme as the Psychro planner)
+
+- Every merge to `main` runs `.github/workflows/deploy.yml`: `npm run build`
+  assembles `www/`, stamps the version + commit into `sw.js` (so the offline
+  cache gets a new name), generates and verifies the offline file list, and
+  publishes to Pages. An installed web app downloads the new version in the
+  background and shows **“A new version is ready — Reload”**.
+- `.github/workflows/native.yml` wraps the same `www/` in the Capacitor
+  Android project (`android/`) and publishes the .apk to the
+  [Android app release](https://github.com/thorhale/Lori-s-singing-game/releases/tag/android),
+  which is what the link above always points to.
+- **One-time setup:** Settings → Pages → Source: **GitHub Actions** (as for
+  Psychro). Until then Pages serves the repo straight from the branch, which
+  still works — `sw.js` falls back to refreshing in the background.
+- **Signing:** Android only installs an update over the old app when both use
+  the same key. The workflow uses the `ANDROID_KEYSTORE_BASE64` secret if you
+  add one (plus `ANDROID_KEYSTORE_PASSWORD`, key alias `lori`); otherwise
+  GitHub generates one key and keeps it in its build cache. If that cache
+  expires (about 7 days without a build), the release notes say so.
+
+To run locally: `python3 -m http.server` in the repo folder, then open
+`http://localhost:8000` (raw, unbuilt) — or `npm run build` and serve `www/`.
 
 ## Development notes
 
@@ -64,7 +96,8 @@ device fairly close.
   and `__test.playFinale()`.
 - Code map: `js/torus3d.js` (3D scene, torus, bloom), `js/star3d.js` (the
   Mirror Star), `js/mirror.js` (the interval lines and their spellings),
-  `sw.js` (offline cache — add new files to its `CORE` list).
+  `js/pwa.js` (offline, update checks, install offer), `sw.js` (offline cache),
+  `scripts/build.mjs` (builds `www/`), `android/` (Capacitor Android app).
 
 ## Credits
 
