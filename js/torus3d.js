@@ -16,18 +16,19 @@
 //   t.setScale(pitchClasses[] | null)    // softly lit set (scales & modes)
 //   t.celebrate()                        // a bright wave around the ring
 //   t.flash(pitchClass)                  // a burst on one note (a hit)
+//   t.setLevel(rms)                      // voice loudness: spins it faster
+//   t.setHold(progress 0..1)             // holding a note in tune opens it up
+//   t.reveal()                           // replay the build-itself intro
+//   t.dragSpin(dxPixels)                 // spin it with a finger
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MirrorStar } from './star3d.js';
-
-const R = 2.45;        // ring radius (center of the tube)
-const TUBE = 1.22;     // tube radius
-const U = 60;          // cells around the ring (multiple of 12: fifths close)
-const V = 24;          // cells around the tube (V/2 ≡ 0 mod 12: thirds close)
+import { TorusTiles, RING as R, TUBE } from './torusTiles.js';
 
 export const PC_LABELS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
@@ -56,66 +57,6 @@ const VIEWS = {
   star:     { pos: [0, 0, 10.5], look: [0, 0, 0], fov: 44, spin: 0.02, star: 1, starScale: 0.6, starY: 2.15 },
 };
 
-// Tile artwork, shared by every cell: a dark bronze hexagon with a fine gold
-// rim (the "map"), and a mask of its face (the "emissive map") so a lit note
-// glows inside its rim in its own colour instead of washing out the tile.
-function hexCanvas(draw) {
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d');
-  const hex = (r) => {
-    g.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = Math.PI / 6 + (k * Math.PI) / 3;
-      const x = S / 2 + r * Math.cos(a), y = S / 2 + r * Math.sin(a);
-      k ? g.lineTo(x, y) : g.moveTo(x, y);
-    }
-    g.closePath();
-  };
-  draw(g, hex, S);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-const TILE_FACE = () => hexCanvas((g, hex, S) => {
-  hex(S * 0.48);
-  const face = g.createRadialGradient(S * 0.4, S * 0.32, 4, S / 2, S / 2, S * 0.5);
-  face.addColorStop(0, '#3a3123');
-  face.addColorStop(1, '#17130d');
-  g.fillStyle = face;
-  g.fill();
-  hex(S * 0.44);
-  g.lineWidth = 5;
-  g.strokeStyle = '#c9a25f';
-  g.stroke();
-});
-
-const TILE_GLOW = () => hexCanvas((g, hex, S) => {
-  hex(S * 0.42);
-  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.45);
-  glow.addColorStop(0, '#ffffff');
-  glow.addColorStop(1, '#8a8a8a');
-  g.fillStyle = glow;
-  g.fill();
-  hex(S * 0.44);
-  g.lineWidth = 5;
-  g.strokeStyle = '#ffffff';
-  g.stroke();
-});
-
-// Point on the torus surface plus its local frame, for ring angle u and tube
-// angle v (both radians).
-function torusFrame(u, v) {
-  const cu = Math.cos(u), su = Math.sin(u), cv = Math.cos(v), sv = Math.sin(v);
-  const pos = new THREE.Vector3((R + TUBE * cv) * cu, TUBE * sv, (R + TUBE * cv) * su);
-  const normal = new THREE.Vector3(cv * cu, sv, cv * su);
-  const tangentU = new THREE.Vector3(-su, 0, cu);
-  return { pos, normal, tangentU };
-}
-
 export class NoteTorus {
   static create(canvas) {
     try {
@@ -137,6 +78,10 @@ export class NoteTorus {
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x0f0e0c, 0.045);
+    // A soft studio reflection so the bronze reads as metal, not plastic.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.55;
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
 
     this.scene.add(new THREE.AmbientLight(0xfff1dc, 0.75));
@@ -153,13 +98,6 @@ export class NoteTorus {
     this.torus = new THREE.Group();
     this.scene.add(this.torus);
 
-    // Shared uniforms drive the idle shimmer and the celebration wave.
-    this.uniforms = {
-      uTime: { value: 0 },
-      uWave: { value: 0 },        // 0..1 strength of the celebration wave
-      uWavePhase: { value: 0 },   // ring angle of the wave front
-    };
-
     this._buildCells();
     this._buildDust();
 
@@ -171,6 +109,14 @@ export class NoteTorus {
     this.glow = new Float32Array(12);
     this.glowTarget = new Float32Array(12);
     this.flashes = new Float32Array(12);
+    this.pop = new Float32Array(12);
+    this.level = 0;          // voice loudness, eased
+    this.hold = 0;           // in-tune hold progress, eased
+    this.burst = 0;          // opening spike after a hit
+    this.tilt = 0;           // follows the sung pitch
+    this.dragVel = 0;        // finger spin, with inertia
+    this.morph = 0;          // 0 = flat sheet, 1 = closed torus
+    this.revealT = 0;        // seconds since the reveal started
     this.sung = null;       // { pc, closeness }
     this.target = null;
     this.scaleSet = null;
@@ -201,98 +147,21 @@ export class NoteTorus {
   }
 
   _buildCells() {
-    const geo = new THREE.CircleGeometry(0.5, 6);
-    geo.rotateZ(Math.PI / 6); // pointy-top hexagon, matching the texture
-    const perPc = Array.from({ length: 12 }, () => []);
+    this.tiles = new TorusTiles(PC_COLORS);
+    this.torus.add(this.tiles.mesh);
+    this.uniforms = this.tiles.uniforms;
 
-    for (let v = 0; v < V; v++) {
-      for (let u = 0; u < U; u++) {
-        // Offset rows make a hex lattice; axial q turns it into Tonnetz steps.
-        const q = u - Math.floor(v / 2);
-        const pc = (((7 * q + 4 * v) % 12) + 12) % 12;
-        const uAng = ((u + (v % 2) * 0.5) / U) * Math.PI * 2;
-        const vAng = (v / V) * Math.PI * 2;
-        perPc[pc].push([uAng, vAng]);
-      }
-    }
-
-    this.materials = [];
-    const m4 = new THREE.Matrix4();
-    const basis = new THREE.Matrix4();
-    const scale = new THREE.Vector3();
-    const rowH = (2 * Math.PI * TUBE) / V;
-
-    const face = TILE_FACE();
-    const glowMask = TILE_GLOW();
-    perPc.forEach((cells, pc) => {
-      const color = new THREE.Color(PC_COLORS[pc]);
-      const mat = new THREE.MeshStandardMaterial({
-        map: face,
-        emissive: color,
-        emissiveMap: glowMask,
-        emissiveIntensity: 0,
-        roughness: 0.38,
-        metalness: 0.65,
-        side: THREE.DoubleSide,
-        transparent: true,
-        alphaTest: 0.3,
-      });
-      mat.userData.base = 0;
-      this._patchMaterial(mat);
-      this.materials.push(mat);
-
-      const mesh = new THREE.InstancedMesh(geo, mat, cells.length);
-      const angles = new Float32Array(cells.length * 2);
-      cells.forEach(([uAng, vAng], i) => {
-        const { pos, normal, tangentU } = torusFrame(uAng, vAng);
-        const tangentV = new THREE.Vector3().crossVectors(normal, tangentU).normalize();
-        const ringW = (2 * Math.PI * (R + TUBE * Math.cos(vAng))) / U;
-        basis.makeBasis(tangentU, tangentV, normal);
-        // Uniform scale keeps every tile a true hexagon (no stretched ovals):
-        // the largest hex that fits both the ring spacing and the row spacing.
-        const size = Math.min(ringW / Math.sqrt(3), rowH / 1.5) * 0.94;
-        scale.set(size * 2, size * 2, 1);
-        m4.copy(basis).scale(scale).setPosition(pos.addScaledVector(normal, 0.004));
-        mesh.setMatrixAt(i, m4);
-        angles[i * 2] = uAng;
-        angles[i * 2 + 1] = vAng;
-      });
-      mesh.geometry = geo.clone();
-      mesh.geometry.setAttribute('aAngles', new THREE.InstancedBufferAttribute(angles, 2));
-      mesh.instanceMatrix.needsUpdate = true;
-      this.torus.add(mesh);
-    });
-
-    // A faint dark core so gaps between cells read as depth, not holes.
+    // A dark core so gaps between tiles read as depth, not holes. Only shown
+    // once the sheet has fully closed into the torus.
     const core = new THREE.Mesh(
-      new THREE.TorusGeometry(R, TUBE * 0.965, 48, 128),
+      new THREE.TorusGeometry(R, TUBE * 0.93, 48, 128),
       new THREE.MeshStandardMaterial({
-        color: 0x14120e, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide, transparent: true,
+        color: 0x0c0a07, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide, transparent: true,
       }),
     );
     core.rotation.x = Math.PI / 2;
     this.core = core;
     this.torus.add(core);
-  }
-
-  // Adds the shimmer + wave terms to the standard material's emissive light.
-  _patchMaterial(mat) {
-    const u = this.uniforms;
-    mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, u);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aAngles;\nvarying vec2 vAngles;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAngles = aAngles;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
-uniform float uTime; uniform float uWave; uniform float uWavePhase;
-varying vec2 vAngles;`)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-float sheen = 0.5 + 0.5 * sin(vAngles.x * 3.0 - uTime * 0.6 + vAngles.y);
-totalEmissiveRadiance *= 0.75 + 0.5 * sheen;
-float d = abs(mod(vAngles.x - uWavePhase + 3.14159, 6.28318) - 3.14159);
-totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
-    };
   }
 
   _buildDust() {
@@ -323,7 +192,8 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
   }
 
   setSung(midiFloat) {
-    if (midiFloat == null || !isFinite(midiFloat)) { this.sung = null; return; }
+    if (midiFloat == null || !isFinite(midiFloat)) { this.sung = null; this.levelTarget = 0; return; }
+    this.sungMidi = midiFloat;
     const nearest = Math.round(midiFloat);
     const pc = ((nearest % 12) + 12) % 12;
     const closeness = 1 - Math.min(1, Math.abs(midiFloat - nearest) * 2); // 1 = dead on
@@ -334,7 +204,18 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
 
   setScale(pcs) { this.scaleSet = pcs ? new Set(pcs.map((p) => ((p % 12) + 12) % 12)) : null; }
 
-  flash(pc) { this.flashes[((pc % 12) + 12) % 12] = 1; }
+  flash(pc) {
+    this.flashes[((pc % 12) + 12) % 12] = 1;
+    this.burst = 1; // the torus pops open for a moment, then closes
+  }
+
+  setLevel(rms) { this.levelTarget = Math.min(1, (rms || 0) * 8); }
+
+  setHold(p) { this.holdTarget = Math.max(0, Math.min(1, p || 0)); }
+
+  reveal() { this.revealT = 0; this.morph = 0; this.uniforms.uReveal.value = 0; }
+
+  dragSpin(dx) { this.dragVel += dx * 0.0035; this._kick(); }
 
   celebrate() {
     this.uniforms.uWave.value = 1;
@@ -367,7 +248,7 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
   _loop() {
     if (document.hidden) { this._running = false; return; }
     const dt = Math.min(0.05, this.clock.getDelta());
-    const t = (this.uniforms.uTime.value += dt);
+    const t = (this.time = (this.time ?? 0) + dt);
     const ease = (k) => 1 - Math.exp(-k * dt);
 
     // On the title screen, with nobody singing, the torus "plays itself":
@@ -379,37 +260,82 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
       demoAmt = Math.sin(Math.PI * (step % 1)) ** 2;
     }
 
-    // --- glow targets per pitch class
+    const view = VIEWS[this.view];
+    const U_ = this.uniforms;
+
+    // --- voice: loudness, held-note progress, a hit's burst
+    this.level += ((this.levelTarget ?? 0) - this.level) * ease(6);
+    this.hold += ((this.holdTarget ?? 0) - this.hold) * ease(5);
+    this.burst *= Math.exp(-2.2 * dt);
+
+    // --- per pitch class: glow (colour) and pop (tiles lift off the surface)
     for (let pc = 0; pc < 12; pc++) {
-      let g = this.materials[pc].userData.base;
-      if (pc === demo) g = 0.1 + 0.75 * demoAmt;
-      if (this.scaleSet?.has(pc)) g = 0.42;
-      if (this.target === pc) g = Math.max(g, 0.4 + 0.25 * Math.sin(t * 3.2));
+      let g = 0, p = 0;
+      if (pc === demo) { g = 0.1 + 0.7 * demoAmt; p = 0.12 * demoAmt; }
+      if (this.scaleSet?.has(pc)) { g = Math.max(g, 0.4); p = Math.max(p, 0.05); }
+      if (this.target === pc) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+        g = Math.max(g, 0.35 + 0.3 * pulse);
+        p = Math.max(p, 0.04 + 0.05 * pulse);
+      }
       if (this.sung?.pc === pc) {
-        const onTarget = this.target === pc;
-        g = Math.max(g, (onTarget ? 1.15 : 0.8) * (0.45 + 0.55 * this.sung.closeness));
+        const c = this.sung.closeness, onTarget = this.target === pc;
+        g = Math.max(g, (onTarget ? 1.15 : 0.8) * (0.45 + 0.55 * c));
+        p = Math.max(p, (0.12 + 0.22 * c) * (0.6 + 0.6 * this.level));
       }
       g += this.flashes[pc] * 1.8;
+      p += this.flashes[pc] * 0.55;
       this.flashes[pc] *= Math.exp(-2.4 * dt);
-      this.glowTarget[pc] = g;
       this.glow[pc] += (g - this.glow[pc]) * ease(9);
-      this.materials[pc].emissiveIntensity = this.glow[pc];
+      this.pop[pc] += (p - this.pop[pc]) * ease(this.flashes[pc] > 0.05 ? 14 : 7);
+      U_.uGlow.value[pc] = this.glow[pc];
+      U_.uPop.value[pc] = this.pop[pc];
     }
 
+    // --- opening up: holding a note in tune lifts the tiles apart, a hit
+    // pops them wide for a moment and they snap back together.
+    U_.uOpen.value = Math.max(this.hold * 0.7, this.burst * 0.9);
+
+    // --- reveal: tiles flip in, the sheet rolls into a tube, the tube's ends
+    // meet. Star views unroll it again (morph → 0).
+    this.revealT += dt;
+    U_.uReveal.value = Math.min(1, this.revealT / 1.8);
+    const morphGoal = view.star ? 0 : (this.revealT > 0.9 ? 1 : 0);
+    const rate = REDUCED_MOTION ? 2 : 0.42;
+    this.morph += Math.sign(morphGoal - this.morph) * Math.min(Math.abs(morphGoal - this.morph), rate * dt);
+    const sm = (x) => x * x * (3 - 2 * x);
+    this.roll = sm(Math.min(1, this.morph / 0.55));
+    this.bend = sm(Math.max(0, Math.min(1, (this.morph - 0.45) / 0.55)));
+    this.tiles.update(this.roll, this.bend);
+    this.core.visible = this.morph > 0.97;
+
     // --- celebration wave travels once around and fades
-    const w = this.uniforms.uWave;
+    const w = U_.uWave;
     if (w.value > 0.001) {
-      this.uniforms.uWavePhase.value += dt * (this.waveSpeed ?? 2.6);
+      U_.uWavePhase.value += dt * (this.waveSpeed ?? 2.6);
       w.value *= Math.exp(-0.45 * dt);
     } else {
       w.value = 0;
     }
 
-    // --- spin and camera
-    const view = VIEWS[this.view];
-    const spinRate = REDUCED_MOTION ? view.spin * 0.25 : view.spin;
+    // --- spin: the view's pace, faster while unrolled/closing, faster with a
+    // louder voice, plus any finger flick (which coasts to a stop).
+    const unrolled = 1 - this.morph;
+    const spinRate = (REDUCED_MOTION ? view.spin * 0.25 : view.spin)
+      + this.level * 0.6 + this.burst * 1.2 + (view.star ? 0 : unrolled * 0.25);
     this.spin += (spinRate - this.spin) * ease(2);
-    this.torus.rotation.y += this.spin * dt;
+    this.dragVel *= Math.exp(-1.6 * dt);
+    this.torus.rotation.y += (this.spin + this.dragVel) * dt;
+    // Tilt toward the sung pitch (higher voice, torus leans up); level when
+    // the camera is inside the tube, since that view assumes an upright ring.
+    const tiltGoal = this.view === 'inside' || !this.sung ? 0
+      : Math.max(-0.35, Math.min(0.35, ((this.sungMidi ?? 62) - 62) / 24 * 0.5));
+    this.tilt += (tiltGoal - this.tilt) * ease(2.5);
+    this.torus.rotation.x = this.tilt;
+    // Breathing: a slow swell, plus a little with the voice.
+    this.torus.scale.setScalar((1 + (REDUCED_MOTION ? 0 : 0.015 * Math.sin(t * 0.9)) + this.level * 0.05)
+      * (1 - 0.45 * this.starMix));
+    U_.uTime.value = t;
     this.dust.rotation.y -= dt * 0.012;
 
     let pos, look;
@@ -439,7 +365,7 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
     const inside = this.view === 'inside';
     this.scene.fog.density = inside ? 0.09 : 0.045;
     // The dark core would hide the cells from inside the tube.
-    this.core.visible = !(inside && this.camPos.distanceTo(pos) < 2.5);
+    if (inside && this.camPos.distanceTo(pos) < 2.5) this.core.visible = false;
     this.lamp.position.copy(this.camPos);
     this.lamp.intensity += ((inside ? 2.2 : 0) - this.lamp.intensity) * ease(2);
 
@@ -457,10 +383,11 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
     const goal = view.star ?? 0;
     this.starMix += (goal - this.starMix) * ease(goal ? 2.4 : 1.8);
     const m = this.starMix;
-    this.torus.visible = m < 0.985;
-    this.torus.scale.setScalar(1 - 0.45 * m);
-    for (const mat of this.materials) mat.opacity = 1 - m;
-    this.core.material.opacity = 1 - m;
+    this.torus.visible = m < 0.6;
+    // Fade out quickly: the unrolling sheet must not linger behind the star.
+    const fade = Math.max(0, 1 - m * 1.7);
+    this.tiles.material.opacity = fade;
+    this.core.material.opacity = fade;
 
     const g = this.star.group;
     // Off-stage views keep the star's last size/place while it fades.
@@ -477,7 +404,7 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
   }
 
   // Older phones: if the first couple of seconds run slowly, drop the bloom
-  // pass and render at 1x pixel density. The pitch detector shares the main
+  // pass and the reflections, and render at 1x pixel density. The pitch detector shares the main
   // thread, so a smooth game matters more than the glow.
   _watchFrameRate() {
     if (this.lowPower || this.fpsDone) return;
@@ -491,6 +418,11 @@ totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
       this.lowPower = true;
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+      // Reflections are the costliest part of the tiles (half the frame rate
+      // on a slow GPU). Without them, a less metallic bronze still reads.
+      this.scene.environment = null;
+      this.tiles.material.metalness = 0.45;
+      this.tiles.material.roughness = 0.45;
     }
   }
 }

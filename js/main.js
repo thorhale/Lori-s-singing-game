@@ -109,6 +109,35 @@ function starRow(n, max = 3) {
   return '★'.repeat(n) + `<span class="dim">${'★'.repeat(Math.max(0, max - n))}</span>`;
 }
 
+// The welcome screen's open space is the torus's "stage": drag to spin it,
+// tap to play a note (it lights up and pops), walking the circle of fifths.
+(function torusStage() {
+  const stage = document.querySelector('.welcome-space');
+  if (!stage || !torus) return;
+  const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+  let x0 = null, last = null, moved = 0, step = 0;
+  stage.addEventListener('pointerdown', (e) => {
+    x0 = last = e.clientX; moved = 0;
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (last == null) return;
+    torus.dragSpin(e.clientX - last);
+    moved += Math.abs(e.clientX - last);
+    last = e.clientX;
+  });
+  stage.addEventListener('pointerup', () => {
+    if (x0 != null && moved < 8) {
+      const pc = FIFTHS[step++ % 12];
+      ensureAudio();
+      state.instruments.play(60 + pc, state.settings.instrument, 1.2);
+      torus.flash(pc);
+    }
+    x0 = last = null;
+  });
+  stage.addEventListener('pointercancel', () => { x0 = last = null; });
+})();
+
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach((s) => {
     s.classList.toggle('active', s.id === id);
@@ -160,7 +189,10 @@ async function startListening() {
 // ------------------------------------------------------------- pitch routing
 
 function onPitchFrame(frame) {
-  if (state.mode) torus?.setSung(frame?.midiFloat ?? null);
+  if (state.mode) {
+    torus?.setSung(frame?.midiFloat ?? null);
+    torus?.setLevel(frame?.rms ?? 0);
+  }
   if (state.mode === 'range') rangeFrame(frame);
   else if (state.mode === 'game') gameFrame(frame);
   else if (state.mode === 'theory') theoryFrame(frame);
@@ -259,6 +291,7 @@ function setRing(svgCircle, progress) {
   const c = 2 * Math.PI * r;
   svgCircle.style.strokeDasharray = c;
   svgCircle.style.strokeDashoffset = c * (1 - Math.min(1, progress));
+  torus?.setHold(progress);
 }
 
 // ------------------------------------------------------------------- levels
@@ -842,6 +875,7 @@ function setTheoryMeter(cents) {
 
 function setTheoryHold(progress) {
   $('theory-hold-bar').style.width = `${Math.min(1, progress) * 100}%`;
+  torus?.setHold(progress);
 }
 
 // ----------------------------------------------------------------- feedback
@@ -882,6 +916,7 @@ function setMeter(cents) {
 
 function setHoldBar(progress) {
   $('hold-bar').style.width = `${Math.min(1, progress) * 100}%`;
+  torus?.setHold(progress);
 }
 
 function setHint(text) {
