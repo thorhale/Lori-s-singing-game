@@ -18,7 +18,16 @@ until you nail it.
   flats. Earn stars, unlock the next level, and beat your best score.
 - **Note names always shown** — every note is labeled while you learn the
   staff positions.
-- No build step, no dependencies: plain HTML, CSS, and JavaScript.
+- **The Note Torus** — a live 3D backdrop (Three.js with a bloom glow). Its
+  surface is a hexagonal *Tonnetz*: one step around the ring is a perfect
+  fifth, one step across the tube is a major third, and that lattice really
+  does close up into a donut. Sing a note and every cell of that note lights
+  up; the note you're aiming for pulses, a scale's notes glow while you
+  practise it, and finishing a round flies the camera inside the torus.
+  Slow devices automatically drop the glow; devices without WebGL get a plain
+  dark background.
+- No build step: plain HTML, CSS, and JavaScript. Three.js is vendored in
+  `vendor/three/` (MIT), so it works offline too.
 
 ## Playing it
 
@@ -46,3 +55,5 @@ device fairly close.
 - Piano samples: [Salamander Grand Piano](https://sfzinstruments.github.io/pianos/salamander/)
   by Alexander Holm, CC-BY, via the Tone.js audio collection.
 - Clef glyphs: public-domain SVGs from Wikimedia Commons.
+- 3D rendering: [Three.js](https://threejs.org) r170 (MIT), vendored.
+- Fonts: Cinzel, Cormorant Garamond and Inter from Google Fonts (OFL).

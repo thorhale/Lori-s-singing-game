@@ -13,6 +13,7 @@ import { ScaleStaff } from './scalestaff.js';
 import {
   SCALES, ROOT_NAMES, stepPattern, buildScaleSequence, scaleTitle,
 } from './theory.js';
+import { NoteTorus, PC_COLORS } from './torus3d.js';
 
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.get('test') === '1';
@@ -78,11 +79,40 @@ function prettyName(midi, { octave = false } = {}) {
 
 const LIVE_SCREENS = new Set(['screen-game', 'screen-range', 'screen-theory']);
 
+// The 3D Note Torus behind the UI. Null when WebGL isn't available, so every
+// call goes through `torus?.`.
+const torus = NoteTorus.create($('torus-canvas'));
+if (!torus) document.body.classList.add('no-webgl');
+
+const TORUS_VIEW = {
+  'screen-welcome': 'hero',
+  'screen-levels': 'menu',
+  'screen-scales': 'menu',
+  'screen-range': 'play',
+  'screen-game': 'play',
+  'screen-theory': 'play',
+  'screen-summary': 'inside',
+};
+
+const pcOf = (midi) => ((midi % 12) + 12) % 12;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
+function starRow(n, max = 3) {
+  return '★'.repeat(n) + `<span class="dim">${'★'.repeat(Math.max(0, max - n))}</span>`;
+}
+
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach((s) => {
     s.classList.toggle('active', s.id === id);
   });
-  if (!LIVE_SCREENS.has(id)) state.mode = null;
+  document.body.dataset.screen = id;
+  torus?.setView(TORUS_VIEW[id] ?? 'menu');
+  if (!LIVE_SCREENS.has(id)) {
+    state.mode = null;
+    torus?.setSung(null);
+    torus?.setTarget(null);
+    torus?.setScale(null);
+  }
   if (id === 'screen-game' || id === 'screen-theory') acquireWakeLock();
   else releaseWakeLock();
 }
@@ -118,6 +148,7 @@ async function startListening() {
 // ------------------------------------------------------------- pitch routing
 
 function onPitchFrame(frame) {
+  if (state.mode) torus?.setSung(frame?.midiFloat ?? null);
   if (state.mode === 'range') rangeFrame(frame);
   else if (state.mode === 'game') gameFrame(frame);
   else if (state.mode === 'theory') theoryFrame(frame);
@@ -199,7 +230,7 @@ function rangeFrame(frame) {
     store.set('lori.range', state.range);
     $('range-instructions').textContent =
       `Your singing range: ${prettyName(state.range.low, { octave: true })} to ` +
-      `${prettyName(state.range.high, { octave: true })}. Let’s play! 🎉`;
+      `${prettyName(state.range.high, { octave: true })}. Let’s play!`;
     setTimeout(showLevels, 1800);
   }
 }
@@ -233,12 +264,12 @@ function showLevels() {
     const btn = document.createElement('button');
     btn.className = 'level-card' + (unlocked ? '' : ' locked');
     btn.innerHTML = `
-      <span class="level-emoji">${unlocked ? level.emoji : '🔒'}</span>
+      <span class="level-emoji">${ROMAN[i] ?? i + 1}</span>
       <span class="level-text">
         <span class="level-name">${level.name}</span>
-        <span class="level-blurb">${level.blurb}</span>
+        <span class="level-blurb">${unlocked ? level.blurb : 'Earn a star on the level before to unlock.'}</span>
       </span>
-      <span class="level-stars">${p ? '⭐'.repeat(p.stars) : ''}</span>`;
+      <span class="level-stars">${p ? starRow(p.stars) : ''}</span>`;
     if (unlocked) btn.addEventListener('click', () => startLevel(level));
     list.appendChild(btn);
   });
@@ -270,7 +301,7 @@ function startLevel(level) {
   state.streak = 0;
   if (!state.staff) state.staff = new Staff($('staff-holder'));
   state.staff.setClef(clefForRange(state.range.low, state.range.high));
-  $('game-level-name').textContent = `${level.emoji} ${level.name}`;
+  $('game-level-name').textContent = level.name;
   showScreen('screen-game');
   state.mode = 'game';
   nextNote();
@@ -287,14 +318,15 @@ function nextNote() {
   $('note-label').textContent = prettyName(midi);
   $('game-progress').textContent = `Note ${state.noteIdx + 1} of ${state.round.length}`;
   $('game-score').textContent = state.score;
-  $('streak').textContent = state.streak >= 2 ? `🔥 ${state.streak} in a row!` : '';
+  $('streak').textContent = state.streak >= 2 ? `✦ ${state.streak} in a row ✦` : '';
   setFeedback('listen');
   setHoldBar(0);
   clearTimeout(state.hintTimer);
   state.hintTimer = setTimeout(() => {
-    if (!state.advancing) setHint('Tap “Hear it” any time to listen again 💛');
+    if (!state.advancing) setHint('Tap “Hear it” any time to listen again.');
   }, 12000);
   setHint('');
+  torus?.setTarget(pcOf(midi));
   if (state.settings.autoRef) playReference();
   else setFeedback('sing');
 }
@@ -362,6 +394,7 @@ function onNoteSuccess() {
   state.score += noteScore(timeMs, state.streak);
   state.results.push({ midi: currentTarget(), skipped: false, timeMs });
   state.staff.setNoteState('success');
+  torus?.flash(pcOf(currentTarget()));
   setFeedback('success');
   setHoldBar(1);
   $('game-score').textContent = state.score;
@@ -387,8 +420,7 @@ function finishRound() {
   store.set('lori.progress', state.progress);
 
   const sum = summarize(state.results);
-  $('summary-stars').textContent =
-    stars ? '⭐'.repeat(stars) : '🌱';
+  $('summary-stars').innerHTML = starRow(stars);
   $('summary-headline').textContent =
     stars === 3 ? 'Absolutely wonderful!' :
     stars === 2 ? 'Great singing!' :
@@ -404,6 +436,7 @@ function finishRound() {
   }
   $('summary-detail').textContent = bits.join(' ');
   showScreen('screen-summary');
+  torus?.celebrate();
 }
 
 $('btn-again').addEventListener('click', () => startLevel(state.level));
@@ -418,6 +451,7 @@ function showScales() {
   ROOT_NAMES.forEach((name, pc) => {
     const btn = document.createElement('button');
     btn.className = 'chip' + (state.scaleRoot === pc ? ' selected' : '');
+    btn.style.setProperty('--pc', PC_COLORS[pc]);
     btn.textContent = name;
     btn.addEventListener('click', () => {
       state.scaleRoot = pc;
@@ -486,6 +520,7 @@ function startScale(def) {
   $('theory-done').classList.add('hidden');
 
   showScreen('screen-theory');
+  torus?.setScale(notes.map(pcOf));
   state.mode = 'theory';
   theoryNextNote();
 }
@@ -501,6 +536,7 @@ function theoryNextNote() {
   const label = state.scaleSpellings?.[state.scaleIdx]?.label ?? prettyName(midi);
   $('theory-progress').textContent =
     `Note ${state.scaleIdx + 1} of ${state.scaleNotes.length} — sing ${label}`;
+  torus?.setTarget(pcOf(midi));
   setTheoryFeedback('listen');
   setTheoryHold(0);
   if (state.settings.autoRef) theoryPlayNote();
@@ -566,6 +602,7 @@ function onScaleNoteSuccess() {
   state.scaleAdvancing = true;
   state.scaleResults.push({ midi: scaleTarget(), skipped: false });
   state.scaleStaff.setNoteState(state.scaleIdx, 'done');
+  torus?.flash(pcOf(scaleTarget()));
   setTheoryFeedback('success');
   setTheoryHold(1);
   state.instruments.chime();
@@ -580,6 +617,8 @@ function theoryAdvance() {
 
 function theoryFinish() {
   state.mode = null;
+  torus?.setSung(null);
+  torus?.setTarget(null);
   const hit = state.scaleResults.filter((r) => !r.skipped).length;
   const total = state.scaleResults.length;
   const perfect = hit === total;
@@ -587,7 +626,8 @@ function theoryFinish() {
     state.theoryDone[`${state.scaleDef.id}:${state.scaleRoot}`] = true;
     store.set('lori.theoryDone', state.theoryDone);
   }
-  $('theory-done-emoji').textContent = perfect ? '🎉' : '🌱';
+  $('theory-done-emoji').innerHTML = perfect ? '★' : '✦';
+  if (perfect) torus?.celebrate();
   $('theory-done-headline').textContent = perfect
     ? `You sang the whole ${state.scaleDef.name}!`
     : 'Nice practice!';
@@ -644,12 +684,12 @@ function setTheoryHold(progress) {
 // ----------------------------------------------------------------- feedback
 
 const FEEDBACK = {
-  listen: { text: '🎧 Listen…', cls: 'listen' },
-  sing: { text: '🎤 Sing the note!', cls: 'sing' },
-  good: { text: '🎯 Hold it right there…', cls: 'good' },
-  high: { text: '⬇️ A little lower', cls: 'off' },
-  low: { text: '⬆️ A little higher', cls: 'off' },
-  success: { text: '🌟 Beautiful!', cls: 'success' },
+  listen: { text: 'Listen…', cls: 'listen' },
+  sing: { text: 'Sing the note', cls: 'sing' },
+  good: { text: 'Hold it right there…', cls: 'good' },
+  high: { text: '↓ A little lower', cls: 'off' },
+  low: { text: '↑ A little higher', cls: 'off' },
+  success: { text: '✦ Beautiful ✦', cls: 'success' },
 };
 
 function setFeedback(kind) {
@@ -700,7 +740,7 @@ function renderSettings() {
   for (const info of INSTRUMENT_INFO) {
     const btn = document.createElement('button');
     btn.className = 'chip' + (state.settings.instrument === info.id ? ' selected' : '');
-    btn.textContent = `${info.emoji} ${info.label}`;
+    btn.textContent = info.label;
     btn.addEventListener('click', () => {
       state.settings.instrument = info.id;
       saveSettings();
@@ -769,12 +809,10 @@ if (TEST_MODE) {
     showScales,
     startScale: (id) => startScale(SCALES.find((s) => s.id === id)),
     SCALES,
+    torus,
   };
 }
 
 // ------------------------------------------------------------------ boot
 
-if (state.range) {
-  $('btn-start').textContent = 'Let’s sing! 🎤';
-}
 showScreen('screen-welcome');
