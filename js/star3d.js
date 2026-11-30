@@ -87,7 +87,7 @@ export class MirrorStar {
       tile: 0, pc: 2, arm: 'center', color: new THREE.Color('#fff3d6'),
     });
 
-    for (const line of MIRROR_LINES) {
+    for (const line of MIRROR_LINES.filter((l) => l.dirs)) {
       line.dirs.forEach(([dq, dr], side) => {
         const sign = side === 0 ? 1 : -1;
         for (let k = 1; k <= 2 * N; k++) {
@@ -169,6 +169,7 @@ export class MirrorStar {
     this.glow = new Float32Array(n);
     this.flashes = new Float32Array(n);
     this.completed = new Set();
+    this.extraLit = new Set();
     this.active = null;   // line id
     this.path = [];       // cells in singing order
     this.step = -1;       // index into path of the current target
@@ -177,7 +178,17 @@ export class MirrorStar {
 
   // --------------------------------------------------------------- API
 
-  setCompleted(ids) { this.completed = new Set(ids); }
+  setCompleted(ids) {
+    this.completed = new Set(ids);
+    // Chord lines own no ray; their finished cells stay lit individually.
+    this.extraLit = new Set(MIRROR_LINES
+      .filter((l) => l.cells && this.completed.has(l.id))
+      .flatMap((l) => this._chordCells(l)));
+  }
+
+  _chordCells(line) {
+    return ['asc', 'desc'].flatMap((arm) => line.cells.map((ray) => this.byKey.get(`${ray}:${arm}:1`)));
+  }
 
   // Highlights one line and the order its cells are sung in: centre, out
   // along the ascending ray, centre again, out along the descending ray.
@@ -189,7 +200,8 @@ export class MirrorStar {
     if (!line) return;
     for (const arm of ['asc', 'desc']) {
       this.path.push(this.byKey.get('c:center:0'));
-      for (let k = 1; k <= line.arm; k++) this.path.push(this.byKey.get(`${lineId}:${arm}:${k}`));
+      if (line.cells) line.cells.forEach((ray) => this.path.push(this.byKey.get(`${ray}:${arm}:1`)));
+      else for (let k = 1; k <= line.arm; k++) this.path.push(this.byKey.get(`${lineId}:${arm}:${k}`));
     }
   }
 
@@ -213,6 +225,7 @@ export class MirrorStar {
     // Cells already sung on the active line (the centre counts once passed).
     const done = new Set(this.active ? this.path.slice(0, Math.max(0, this.step)) : []);
     const target = this.active ? this.path[this.step] : null;
+    const onPath = new Set(this.active ? this.path : []);
 
     // Finale: rings race outward from D with a pulse rate that keeps
     // accelerating (rate = 0.6 + 0.55·t² rings/s), then everything fuses into
@@ -231,9 +244,9 @@ export class MirrorStar {
     const arr = this.glowAttr.array;
     this.cells.forEach((c, i) => {
       let g = c.pc < 0 ? 0.02 : 0.1 * others;
-      if (c.line && this.completed.has(c.line)) g = 0.5 * others;
+      if ((c.line && this.completed.has(c.line)) || this.extraLit?.has(c)) g = 0.5 * others;
       if (c.arm === 'center') g = 0.6 + 0.25 * Math.sin(t * 2);
-      if (this.active && c.line === this.active) g = Math.max(g, 0.75);
+      if (this.active && (c.line === this.active || onPath.has(c))) g = Math.max(g, 0.75);
       if (done.has(c)) g = Math.max(g, 1.0);
       if (c === target) g = Math.max(g, 0.9 + 0.6 * Math.sin(t * 5));
       if (sung && c.pc === sung.pc) g = Math.max(g, 0.5 + 0.9 * sung.closeness);

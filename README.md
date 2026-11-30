@@ -30,9 +30,11 @@ until you nail it.
   centre. On a piano the black keys are arranged symmetrically around D (and
   G♯/A♭), so each line on the star starts at D, climbs one side with sharps
   and falls down the mirror side with flats: chromatic, whole tones, minor
-  thirds, major thirds, fifths & fourths, and the tritone on the mirror axis.
+  thirds, major thirds, fifths & fourths, the tritone on the mirror axis, and
+  **chord twins** — D major mirrored around D is G minor, the fold that pairs
+  every major chord with a minor one.
   Both sides meet again (mostly on G♯ = A♭). Sing a line and its cells light
-  up one by one; light all six to unlock the **AUM finale**, where every line
+  up one by one; light all seven to unlock the **AUM finale**, where every line
   sounds faster and faster until they fuse into one hum on D and the star
   folds back into the torus.
 - **Installable & offline** — an Android app (.apk), or install the website

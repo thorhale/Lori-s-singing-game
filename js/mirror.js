@@ -51,8 +51,18 @@ export const MIRROR_LINES = [
     id: 'fifths', name: 'Fifths & fourths', step: 7, arm: 6,
     color: '#f2c46d', colorDesc: '#7fa8f4',
     dirs: [[0, 1], [-1, 1]],
-    blurb: 'Up the line of fifths with sharps, down the fourths with flats.',
+    blurb: 'Fifths with sharps, then fourths with flats (folded into your range).',
     meet: 'Sharps going up (D A E B F♯ C♯ G♯), flats coming down (D G C F B♭ E♭ A♭) — mirror images that meet on G♯ = A♭.',
+  },
+  {
+    // Not a ray but a chord: D major sung up, then its mirror image around D.
+    // Inverting D–F♯–A around D gives D–B♭–G, which is G minor — and the same
+    // fold turns every major chord into a minor one (A→Cm, E→Fm, …).
+    // On the star these are D's neighbours on the major-third and fifth rays.
+    id: 'chords', name: 'Chord twins', kind: 'chord', offsets: [0, 4, 7], arm: 2,
+    color: '#f2c46d', colorDesc: '#7fa8f4', cells: ['major3', 'fifths'],
+    blurb: 'Sing D major up, then its mirror twin — G minor — coming down.',
+    meet: 'D–F♯–A mirrored around D is D–B♭–G: G minor. Every major chord has a minor twin this way — A major ↔ C minor, E major ↔ F minor, and so on round the circle.',
   },
   {
     id: 'tritone', name: 'Tritone', step: 6, arm: 1,
@@ -66,6 +76,7 @@ export const MIRROR_LINES = [
 // Signed offset (in semitones) of step k along an arm. Wide lines like the
 // fifths fold into a singable window around D.
 function armOffset(line, k, sign) {
+  if (line.offsets) return sign * line.offsets[k];
   if (line.step !== 7) return sign * k * line.step;
   // Fifths/fourths fold into D−6..D+6 (the far end sits below D going down).
   let o = (((sign * k * 7) % 12) + 12) % 12;

@@ -703,7 +703,7 @@ function showMirror() {
     btn.style.setProperty('--line', line.color);
     btn.style.setProperty('--line-2', line.colorDesc);
     btn.innerHTML = `
-      <span class="line-badge">${line.step === 7 ? '5|4' : `±${line.step}`}</span>
+      <span class="line-badge">${line.kind === 'chord' ? 'M|m' : line.step === 7 ? '5|4' : `±${line.step}`}</span>
       <span class="sc-text">
         <span class="sc-name">${line.name}</span>
         <span class="sc-short">${line.blurb}</span>
@@ -717,8 +717,8 @@ function showMirror() {
   $('btn-finale').disabled = !ready;
   const left = MIRROR_LINES.filter((l) => !state.mirrorDone[l.id]).length;
   $('finale-note').textContent = ready
-    ? 'All six lines sung. Sound the whole star at once.'
-    : `Sing ${left === MIRROR_LINES.length ? 'all six lines' : `${left} more line${left > 1 ? 's' : ''}`} to unlock the finale.`;
+    ? `All ${MIRROR_LINES.length} lines sung. Sound the whole star at once.`
+    : `Sing ${left === MIRROR_LINES.length ? `all ${MIRROR_LINES.length} lines` : `${left} more line${left > 1 ? 's' : ''}`} to unlock the finale.`;
   torus?.star.setCompleted(MIRROR_LINES.filter((l) => state.mirrorDone[l.id]).map((l) => l.id));
   showScreen('screen-mirror');
   torus?.star.setActive(null);
