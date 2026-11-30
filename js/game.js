@@ -81,7 +81,9 @@ export class NoteMatcher {
 
   // frame: {midiFloat} or null (silence). Returns a UI status object.
   update(frame, now = performance.now()) {
-    const dt = this._lastT == null ? 0 : Math.min(100, now - this._lastT);
+    // Real elapsed time, so slow devices (low frame rate) still need only
+    // HOLD_TARGET_MS of in-tune singing; long gaps (tab hidden) are capped.
+    const dt = this._lastT == null ? 0 : Math.min(250, now - this._lastT);
     this._lastT = now;
     if (this.done) return { state: 'done', progress: 1 };
 
