@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#2a241a"/><stop offset="1" stop-color="#0f0e0c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7dca0"/><stop offset=".55" stop-color="#e9c27a"/><stop offset="1" stop-color="#b98c3f"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g filter="url(#glow)" fill="none" stroke="url(#gold)" stroke-width="16" stroke-linejoin="round">
+    <polygon points="256,86 403,341 109,341"/>
+    <polygon points="256,426 109,171 403,171"/>
+  </g>
+  <polygon points="256,214 292,235 292,277 256,298 220,277 220,235" fill="url(#gold)" filter="url(#glow)"/>
+</svg>

@@ -13,6 +13,8 @@ import { ScaleStaff } from './scalestaff.js';
 import {
   SCALES, ROOT_NAMES, stepPattern, buildScaleSequence, scaleTitle,
 } from './theory.js';
+import { NoteTorus, PC_COLORS } from './torus3d.js';
+import { MIRROR_LINES, buildMirrorSequence, linePreview, pickCenterD } from './mirror.js';
 
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.get('test') === '1';
@@ -70,6 +72,11 @@ const state = {
   scaleResults: [],
   scaleAdvancing: false,
   theoryDone: store.get('lori.theoryDone', {}),
+  // the practice screen is shared by scales and the Mirror Star
+  practice: 'scale', // 'scale' | 'mirror'
+  mirrorLine: null,
+  mirrorDone: store.get('lori.mirrorDone', {}),
+  finaleTimers: [],
 };
 
 function prettyName(midi, { octave = false } = {}) {
@@ -78,11 +85,45 @@ function prettyName(midi, { octave = false } = {}) {
 
 const LIVE_SCREENS = new Set(['screen-game', 'screen-range', 'screen-theory']);
 
+// The 3D Note Torus behind the UI. Null when WebGL isn't available, so every
+// call goes through `torus?.`.
+const torus = NoteTorus.create($('torus-canvas'));
+if (!torus) document.body.classList.add('no-webgl');
+
+const TORUS_VIEW = {
+  'screen-welcome': 'hero',
+  'screen-levels': 'menu',
+  'screen-scales': 'menu',
+  'screen-range': 'play',
+  'screen-game': 'play',
+  'screen-theory': 'play',
+  'screen-summary': 'inside',
+  'screen-mirror': 'starmenu',
+};
+
+const pcOf = (midi) => ((midi % 12) + 12) % 12;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
+function starRow(n, max = 3) {
+  return '★'.repeat(n) + `<span class="dim">${'★'.repeat(Math.max(0, max - n))}</span>`;
+}
+
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach((s) => {
     s.classList.toggle('active', s.id === id);
   });
-  if (!LIVE_SCREENS.has(id)) state.mode = null;
+  document.body.dataset.screen = id;
+  const mirror = id === 'screen-theory' && state.practice === 'mirror';
+  document.body.classList.toggle('mirror-mode', mirror);
+  torus?.setView(mirror ? 'star' : TORUS_VIEW[id] ?? 'menu');
+  if (id !== 'screen-mirror') stopFinale();
+  if (!LIVE_SCREENS.has(id)) {
+    state.mode = null;
+    torus?.setSung(null);
+    torus?.setTarget(null);
+    torus?.setScale(null);
+    torus?.star.setActive(null);
+  }
   if (id === 'screen-game' || id === 'screen-theory') acquireWakeLock();
   else releaseWakeLock();
 }
@@ -118,6 +159,7 @@ async function startListening() {
 // ------------------------------------------------------------- pitch routing
 
 function onPitchFrame(frame) {
+  if (state.mode) torus?.setSung(frame?.midiFloat ?? null);
   if (state.mode === 'range') rangeFrame(frame);
   else if (state.mode === 'game') gameFrame(frame);
   else if (state.mode === 'theory') theoryFrame(frame);
@@ -199,7 +241,7 @@ function rangeFrame(frame) {
     store.set('lori.range', state.range);
     $('range-instructions').textContent =
       `Your singing range: ${prettyName(state.range.low, { octave: true })} to ` +
-      `${prettyName(state.range.high, { octave: true })}. Let’s play! 🎉`;
+      `${prettyName(state.range.high, { octave: true })}. Let’s play!`;
     setTimeout(showLevels, 1800);
   }
 }
@@ -233,12 +275,12 @@ function showLevels() {
     const btn = document.createElement('button');
     btn.className = 'level-card' + (unlocked ? '' : ' locked');
     btn.innerHTML = `
-      <span class="level-emoji">${unlocked ? level.emoji : '🔒'}</span>
+      <span class="level-emoji">${ROMAN[i] ?? i + 1}</span>
       <span class="level-text">
         <span class="level-name">${level.name}</span>
-        <span class="level-blurb">${level.blurb}</span>
+        <span class="level-blurb">${unlocked ? level.blurb : 'Earn a star on the level before to unlock.'}</span>
       </span>
-      <span class="level-stars">${p ? '⭐'.repeat(p.stars) : ''}</span>`;
+      <span class="level-stars">${p ? starRow(p.stars) : ''}</span>`;
     if (unlocked) btn.addEventListener('click', () => startLevel(level));
     list.appendChild(btn);
   });
@@ -248,6 +290,11 @@ function showLevels() {
 $('btn-redo-range').addEventListener('click', async () => {
   try { await startListening(); } catch { return; }
   startRangeFinder();
+});
+
+$('btn-open-mirror').addEventListener('click', async () => {
+  try { await startListening(); } catch { return; }
+  showMirror();
 });
 
 $('btn-open-scales').addEventListener('click', async () => {
@@ -270,7 +317,7 @@ function startLevel(level) {
   state.streak = 0;
   if (!state.staff) state.staff = new Staff($('staff-holder'));
   state.staff.setClef(clefForRange(state.range.low, state.range.high));
-  $('game-level-name').textContent = `${level.emoji} ${level.name}`;
+  $('game-level-name').textContent = level.name;
   showScreen('screen-game');
   state.mode = 'game';
   nextNote();
@@ -287,14 +334,15 @@ function nextNote() {
   $('note-label').textContent = prettyName(midi);
   $('game-progress').textContent = `Note ${state.noteIdx + 1} of ${state.round.length}`;
   $('game-score').textContent = state.score;
-  $('streak').textContent = state.streak >= 2 ? `🔥 ${state.streak} in a row!` : '';
+  $('streak').textContent = state.streak >= 2 ? `✦ ${state.streak} in a row ✦` : '';
   setFeedback('listen');
   setHoldBar(0);
   clearTimeout(state.hintTimer);
   state.hintTimer = setTimeout(() => {
-    if (!state.advancing) setHint('Tap “Hear it” any time to listen again 💛');
+    if (!state.advancing) setHint('Tap “Hear it” any time to listen again.');
   }, 12000);
   setHint('');
+  torus?.setTarget(pcOf(midi));
   if (state.settings.autoRef) playReference();
   else setFeedback('sing');
 }
@@ -362,6 +410,7 @@ function onNoteSuccess() {
   state.score += noteScore(timeMs, state.streak);
   state.results.push({ midi: currentTarget(), skipped: false, timeMs });
   state.staff.setNoteState('success');
+  torus?.flash(pcOf(currentTarget()));
   setFeedback('success');
   setHoldBar(1);
   $('game-score').textContent = state.score;
@@ -387,8 +436,7 @@ function finishRound() {
   store.set('lori.progress', state.progress);
 
   const sum = summarize(state.results);
-  $('summary-stars').textContent =
-    stars ? '⭐'.repeat(stars) : '🌱';
+  $('summary-stars').innerHTML = starRow(stars);
   $('summary-headline').textContent =
     stars === 3 ? 'Absolutely wonderful!' :
     stars === 2 ? 'Great singing!' :
@@ -404,6 +452,7 @@ function finishRound() {
   }
   $('summary-detail').textContent = bits.join(' ');
   showScreen('screen-summary');
+  torus?.celebrate();
 }
 
 $('btn-again').addEventListener('click', () => startLevel(state.level));
@@ -418,6 +467,7 @@ function showScales() {
   ROOT_NAMES.forEach((name, pc) => {
     const btn = document.createElement('button');
     btn.className = 'chip' + (state.scaleRoot === pc ? ' selected' : '');
+    btn.style.setProperty('--pc', PC_COLORS[pc]);
     btn.textContent = name;
     btn.addEventListener('click', () => {
       state.scaleRoot = pc;
@@ -466,6 +516,7 @@ $('btn-scales-back').addEventListener('click', () => {
 });
 
 function startScale(def) {
+  state.practice = 'scale';
   state.scaleDef = def;
   const { notes, spellings } = buildScaleSequence(state.scaleRoot, def, state.range, {
     upDown: state.scaleUpDown,
@@ -484,8 +535,10 @@ function startScale(def) {
   $('theory-pattern').textContent = stepPattern(def.intervals);
   $('theory-mood').textContent = def.short;
   $('theory-done').classList.add('hidden');
+  $('btn-hear-scale').textContent = 'Hear scale';
 
   showScreen('screen-theory');
+  torus?.setScale(notes.map(pcOf));
   state.mode = 'theory';
   theoryNextNote();
 }
@@ -501,6 +554,8 @@ function theoryNextNote() {
   const label = state.scaleSpellings?.[state.scaleIdx]?.label ?? prettyName(midi);
   $('theory-progress').textContent =
     `Note ${state.scaleIdx + 1} of ${state.scaleNotes.length} — sing ${label}`;
+  torus?.setTarget(pcOf(midi));
+  torus?.star.setStep(state.scaleIdx);
   setTheoryFeedback('listen');
   setTheoryHold(0);
   if (state.settings.autoRef) theoryPlayNote();
@@ -534,7 +589,7 @@ $('btn-theory-skip').addEventListener('click', () => {
 
 $('btn-theory-back').addEventListener('click', () => {
   state.mode = null;
-  showScales();
+  if (state.practice === 'mirror') showMirror(); else showScales();
 });
 
 function theoryFrame(frame) {
@@ -566,6 +621,8 @@ function onScaleNoteSuccess() {
   state.scaleAdvancing = true;
   state.scaleResults.push({ midi: scaleTarget(), skipped: false });
   state.scaleStaff.setNoteState(state.scaleIdx, 'done');
+  torus?.flash(pcOf(scaleTarget()));
+  torus?.star.flashStep(state.scaleIdx);
   setTheoryFeedback('success');
   setTheoryHold(1);
   state.instruments.chime();
@@ -580,14 +637,20 @@ function theoryAdvance() {
 
 function theoryFinish() {
   state.mode = null;
+  torus?.setSung(null);
+  torus?.setTarget(null);
   const hit = state.scaleResults.filter((r) => !r.skipped).length;
   const total = state.scaleResults.length;
   const perfect = hit === total;
+  torus?.star.setStep(state.scaleNotes.length);
+  if (state.practice === 'mirror') { mirrorFinish(perfect, hit, total); return; }
+  $('btn-theory-finale').classList.add('hidden');
   if (perfect) {
     state.theoryDone[`${state.scaleDef.id}:${state.scaleRoot}`] = true;
     store.set('lori.theoryDone', state.theoryDone);
   }
-  $('theory-done-emoji').textContent = perfect ? '🎉' : '🌱';
+  $('theory-done-emoji').innerHTML = perfect ? '★' : '✦';
+  if (perfect) torus?.celebrate();
   $('theory-done-headline').textContent = perfect
     ? `You sang the whole ${state.scaleDef.name}!`
     : 'Nice practice!';
@@ -598,7 +661,7 @@ function theoryFinish() {
   const next = SCALES[idx + 1];
   const nextBtn = $('btn-theory-next');
   if (next) {
-    nextBtn.textContent = `Next: ${next.name} →`;
+    nextBtn.textContent = `${next.name} →`;
     nextBtn.classList.remove('hidden');
   } else {
     nextBtn.classList.add('hidden');
@@ -606,15 +669,154 @@ function theoryFinish() {
   $('theory-done').classList.remove('hidden');
 }
 
-$('btn-theory-again').addEventListener('click', () => startScale(state.scaleDef));
+$('btn-theory-again').addEventListener('click', () => {
+  if (state.practice === 'mirror') startMirrorLine(state.mirrorLine);
+  else startScale(state.scaleDef);
+});
 $('btn-theory-choose').addEventListener('click', () => {
   $('theory-done').classList.add('hidden');
-  showScales();
+  if (state.practice === 'mirror') showMirror(); else showScales();
 });
 $('btn-theory-next').addEventListener('click', () => {
+  if (state.practice === 'mirror') {
+    const next = MIRROR_LINES[MIRROR_LINES.indexOf(state.mirrorLine) + 1];
+    if (next) startMirrorLine(next);
+    return;
+  }
   const next = SCALES[SCALES.indexOf(state.scaleDef) + 1];
   if (next) startScale(next);
 });
+$('btn-theory-finale').addEventListener('click', () => playFinale());
+
+// ------------------------------------------------------------ mirror star
+
+const allMirrorDone = () => MIRROR_LINES.every((l) => state.mirrorDone[l.id]);
+
+function showMirror() {
+  const list = $('mirror-list');
+  list.replaceChildren();
+  MIRROR_LINES.forEach((line) => {
+    const done = state.mirrorDone[line.id];
+    const btn = document.createElement('button');
+    btn.className = 'scale-card' + (done ? ' done' : '');
+    btn.style.setProperty('--line', line.color);
+    btn.style.setProperty('--line-2', line.colorDesc);
+    btn.innerHTML = `
+      <span class="line-badge">${line.step === 7 ? '5|4' : `±${line.step}`}</span>
+      <span class="sc-text">
+        <span class="sc-name">${line.name}</span>
+        <span class="sc-short">${line.blurb}</span>
+        <span class="line-notes">${linePreview(line)}</span>
+      </span>
+      <span class="sc-check">${done ? '✓' : ''}</span>`;
+    btn.addEventListener('click', () => startMirrorLine(line));
+    list.appendChild(btn);
+  });
+  const ready = allMirrorDone();
+  $('btn-finale').disabled = !ready;
+  const left = MIRROR_LINES.filter((l) => !state.mirrorDone[l.id]).length;
+  $('finale-note').textContent = ready
+    ? 'All six lines sung. Sound the whole star at once.'
+    : `Sing ${left === MIRROR_LINES.length ? 'all six lines' : `${left} more line${left > 1 ? 's' : ''}`} to unlock the finale.`;
+  torus?.star.setCompleted(MIRROR_LINES.filter((l) => state.mirrorDone[l.id]).map((l) => l.id));
+  showScreen('screen-mirror');
+  torus?.star.setActive(null);
+}
+
+$('btn-mirror-back').addEventListener('click', () => showLevels());
+$('btn-finale').addEventListener('click', () => { if (allMirrorDone()) playFinale(); });
+
+function startMirrorLine(line) {
+  state.practice = 'mirror';
+  state.mirrorLine = line;
+  const { notes, spellings } = buildMirrorSequence(line, state.range);
+  state.scaleNotes = notes;
+  state.scaleSpellings = spellings;
+  state.scaleIdx = 0;
+  state.scaleResults = [];
+  state.scaleAdvancing = false;
+
+  if (!state.scaleStaff) state.scaleStaff = new ScaleStaff($('scale-staff-holder'));
+  state.scaleStaff.setScale(notes, clefForRange(Math.min(...notes), Math.max(...notes)), spellings);
+
+  $('theory-title').textContent = line.name;
+  $('theory-done').classList.add('hidden');
+  $('btn-hear-scale').textContent = 'Hear line';
+
+  showScreen('screen-theory');
+  torus?.star.setActive(line.id);
+  state.mode = 'theory';
+  theoryNextNote();
+}
+
+function mirrorFinish(perfect, hit, total) {
+  const line = state.mirrorLine;
+  const wasAllDone = allMirrorDone();
+  if (perfect) {
+    state.mirrorDone[line.id] = true;
+    store.set('lori.mirrorDone', state.mirrorDone);
+    torus?.star.setCompleted(MIRROR_LINES.filter((l) => state.mirrorDone[l.id]).map((l) => l.id));
+    torus?.celebrate();
+  }
+  const unlockedNow = perfect && !wasAllDone && allMirrorDone();
+  $('theory-done-emoji').innerHTML = perfect ? '✶' : '✦';
+  $('theory-done-headline').textContent = unlockedNow
+    ? 'The whole star is lit!'
+    : perfect ? 'A perfect mirror!' : 'Nice practice!';
+  $('theory-done-detail').textContent = perfect
+    ? line.meet
+    : `You nailed ${hit} of ${total} notes. Sing every note to light this line for good.`;
+
+  const next = MIRROR_LINES[MIRROR_LINES.indexOf(line) + 1];
+  const nextBtn = $('btn-theory-next');
+  nextBtn.textContent = next ? `${next.name} →` : '';
+  nextBtn.classList.toggle('hidden', !next || unlockedNow);
+  $('btn-theory-finale').classList.toggle('hidden', !allMirrorDone());
+  $('theory-done').classList.remove('hidden');
+}
+
+// The finale: every line sounds from its centre, faster and faster, until
+// the notes fuse into one hum on D — and the star closes back into the torus.
+function playFinale() {
+  ensureAudio();
+  stopFinale();
+  $('theory-done').classList.add('hidden');
+  showScreen('screen-mirror');
+  torus?.star.setActive(null);
+  document.body.classList.add('finale');
+  torus?.setView('starfinale');
+  torus?.star.finale();
+
+  const paths = MIRROR_LINES.map((l) => buildMirrorSequence(l, state.range).notes);
+  let t = 0.25, gap = 0.34;
+  for (let i = 0; t < 6.4; i++) {
+    const path = paths[i % paths.length];
+    const note = path[Math.floor(i / paths.length) % path.length];
+    state.instruments.bell(note, t, Math.max(0.014, 0.075 * Math.sqrt(gap / 0.34)));
+    t += gap;
+    gap = Math.max(0.024, gap * 0.92);
+  }
+  state.instruments.hum(pickCenterD(state.range), 5.4, 4);
+
+  const later = (ms, fn) => state.finaleTimers.push(setTimeout(fn, ms));
+  later(6000, () => $('aum').classList.remove('hidden'));
+  later(7000, () => {
+    torus?.setView('hero'); // close the poles: the star folds into the torus
+    torus?.celebrate();
+  });
+  later(12800, () => {
+    $('aum').classList.add('hidden');
+    document.body.classList.remove('finale');
+    torus?.setView('starmenu');
+  });
+}
+
+function stopFinale() {
+  state.finaleTimers.forEach(clearTimeout);
+  state.finaleTimers = [];
+  $('aum').classList.add('hidden');
+  document.body.classList.remove('finale');
+}
 
 // Theory-screen feedback widgets (mirror the game's, with their own elements).
 function setTheoryFeedback(kind) {
@@ -644,12 +846,12 @@ function setTheoryHold(progress) {
 // ----------------------------------------------------------------- feedback
 
 const FEEDBACK = {
-  listen: { text: '🎧 Listen…', cls: 'listen' },
-  sing: { text: '🎤 Sing the note!', cls: 'sing' },
-  good: { text: '🎯 Hold it right there…', cls: 'good' },
-  high: { text: '⬇️ A little lower', cls: 'off' },
-  low: { text: '⬆️ A little higher', cls: 'off' },
-  success: { text: '🌟 Beautiful!', cls: 'success' },
+  listen: { text: 'Listen…', cls: 'listen' },
+  sing: { text: 'Sing the note', cls: 'sing' },
+  good: { text: 'Hold it right there…', cls: 'good' },
+  high: { text: '↓ A little lower', cls: 'off' },
+  low: { text: '↑ A little higher', cls: 'off' },
+  success: { text: '✦ Beautiful ✦', cls: 'success' },
 };
 
 function setFeedback(kind) {
@@ -700,7 +902,7 @@ function renderSettings() {
   for (const info of INSTRUMENT_INFO) {
     const btn = document.createElement('button');
     btn.className = 'chip' + (state.settings.instrument === info.id ? ' selected' : '');
-    btn.textContent = `${info.emoji} ${info.label}`;
+    btn.textContent = info.label;
     btn.addEventListener('click', () => {
       state.settings.instrument = info.id;
       saveSettings();
@@ -768,13 +970,22 @@ if (TEST_MODE) {
     startLevel: (i) => startLevel(LEVELS[i]),
     showScales,
     startScale: (id) => startScale(SCALES.find((s) => s.id === id)),
+    showMirror,
+    startMirrorLine: (id) => startMirrorLine(MIRROR_LINES.find((l) => l.id === id)),
+    playFinale,
     SCALES,
+    torus,
   };
 }
 
 // ------------------------------------------------------------------ boot
 
-if (state.range) {
-  $('btn-start').textContent = 'Let’s sing! 🎤';
-}
 showScreen('screen-welcome');
+
+// Offline + "Add to Home Screen" support (skipped in test mode so tests always
+// load fresh files).
+if ('serviceWorker' in navigator && !TEST_MODE) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ });
+  });
+}

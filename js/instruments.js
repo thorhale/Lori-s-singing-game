@@ -82,6 +82,56 @@ export class Instruments {
     });
   }
 
+  // A soft, short bell tone scheduled `when` seconds from now. Quiet enough
+  // that dozens can overlap (used by the Mirror Star finale).
+  bell(midi, when = 0, amp = 0.07) {
+    const t = this.ctx.currentTime + when;
+    const f = midiToFreq(midi);
+    for (const [mult, a, decay] of [[1, amp, 0.9], [2.01, amp * 0.35, 0.4], [3.0, amp * 0.12, 0.25]]) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f * mult;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(a, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + decay);
+      osc.connect(g).connect(this.master);
+      osc.start(t);
+      osc.stop(t + decay + 0.05);
+    }
+  }
+
+  // A warm drone on D (octaves plus a fifth) that swells in at `when`,
+  // holds, and fades: the "AUM" the finale's notes fuse into.
+  hum(rootMidi, when = 0, hold = 3.5) {
+    const t = this.ctx.currentTime + when;
+    const out = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.linearRampToValueAtTime(1600, t + 1.6);
+    lp.frequency.linearRampToValueAtTime(500, t + hold + 3);
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(0.32, t + 1.2);
+    out.gain.setValueAtTime(0.32, t + hold);
+    out.gain.linearRampToValueAtTime(0, t + hold + 3);
+    lp.connect(out).connect(this.master);
+    for (const [semi, a, type] of [[-24, 0.5, 'sine'], [-12, 0.4, 'triangle'],
+      [-5, 0.18, 'sine'], [0, 0.22, 'sine'], [12, 0.08, 'sine']]) {
+      for (const detune of [-4, 4]) {
+        const osc = this.ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.value = midiToFreq(rootMidi + semi);
+        osc.detune.value = detune;
+        const g = this.ctx.createGain();
+        g.gain.value = a / 2;
+        osc.connect(g).connect(lp);
+        osc.start(t);
+        osc.stop(t + hold + 3.1);
+      }
+    }
+  }
+
   _playPiano(midi, duration) {
     let best = null;
     for (const m of this.buffers.keys()) {

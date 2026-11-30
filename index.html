@@ -3,22 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#1c1430">
+  <meta name="theme-color" content="#0f0e0c">
   <title>Lori’s Singing Game</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sing!">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+    } }
+  </script>
 </head>
-<body>
+<body data-screen="screen-welcome">
+  <canvas id="torus-canvas" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
   <main>
 
     <!-- Welcome -->
     <section id="screen-welcome" class="screen center active">
-      <div class="hero">🎶</div>
-      <h1>Lori’s Singing Game</h1>
-      <p class="tagline">See a note. Sing it. Shine. ✨</p>
+      <header class="welcome-head">
+        <p class="eyebrow">a sight-singing game</p>
+        <h1>Lori’s<br>Singing Game</h1>
+        <p class="tagline">see a note · sing it · watch it glow</p>
+      </header>
+      <div class="welcome-space" aria-hidden="true"></div>
       <div class="actions">
-        <button id="btn-start" class="btn primary big">Let’s sing! 🎤</button>
-        <button id="btn-welcome-settings" class="btn ghost">⚙️ Settings</button>
+        <button id="btn-start" class="btn primary big">Let’s sing</button>
+        <button id="btn-welcome-settings" class="btn ghost">Settings</button>
       </div>
       <p id="mic-error" class="error hidden"></p>
       <p class="credits">Piano sound: Salamander Grand Piano by Alexander Holm (CC-BY)</p>
@@ -50,16 +70,37 @@
       </div>
       <div id="level-list"></div>
       <div class="actions">
-        <button id="btn-open-scales" class="btn accent">🎼 Scales &amp; Modes</button>
-        <button class="btn ghost btn-open-settings">⚙️ Settings</button>
+        <button id="btn-open-mirror" class="btn accent mirror-btn"><span class="mini-star" aria-hidden="true">✶</span> The Mirror Star</button>
+        <button id="btn-open-scales" class="btn accent">Scales &amp; Modes</button>
+        <button class="btn ghost btn-open-settings">Settings</button>
       </div>
+    </section>
+
+    <!-- Mirror Star picker -->
+    <section id="screen-mirror" class="screen menu">
+      <div class="topbar">
+        <button id="btn-mirror-back" class="btn icon" aria-label="back">‹</button>
+        <div class="topbar-mid"><div class="topbar-title">The Mirror Star</div></div>
+        <span class="top-spacer"></span>
+      </div>
+      <div class="star-window menu-star" aria-hidden="true"></div>
+      <div class="mirror-intro">
+        <p>On a piano, the black keys are arranged as a <em>perfect mirror around D</em>.
+          So every line on this star starts at D: sing it climbing on one side with sharps,
+          then falling on the mirror side with flats — and watch both sides meet.</p>
+      </div>
+      <div id="mirror-list" class="scale-list"></div>
+      <button id="btn-finale" class="btn primary big finale-btn">Sound the star</button>
+      <p id="finale-note" class="instructions small"></p>
+      <p class="credits">Star and mirror idea from Áureo Puerta Carreño’s
+        “The Secret Pattern of Music” (thesecretpatternofmusic.com).</p>
     </section>
 
     <!-- Scales & modes picker -->
     <section id="screen-scales" class="screen menu">
       <div class="topbar">
         <button id="btn-scales-back" class="btn icon" aria-label="back">‹</button>
-        <div class="topbar-mid"><div class="topbar-title">🎼 Scales &amp; Modes</div></div>
+        <div class="topbar-mid"><div class="topbar-title">Scales &amp; Modes</div></div>
         <span class="top-spacer"></span>
       </div>
       <p class="instructions small">Pick a starting note, then a scale or mode to sing up and back down.</p>
@@ -81,11 +122,12 @@
           <div id="theory-progress" class="topbar-sub"></div>
         </div>
         <div class="topbar-right">
-          <button class="btn icon btn-open-settings" aria-label="settings">⚙️</button>
+          <button class="btn icon btn-open-settings" aria-label="settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.43-2.53a7.8 7.8 0 0 0 0-1.94l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.68-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65a7.3 7.3 0 0 0-1.68.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64l2.11 1.65a7.8 7.8 0 0 0 0 1.94l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.39 1.08.72 1.68.98l.38 2.65c.04.24.25.42.49.42h4c.24 0 .45-.18.49-.42l.38-2.65a7.3 7.3 0 0 0 1.68-.98l2.49 1a.5.5 0 0 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65Z"/></svg></button>
         </div>
       </div>
 
       <div class="play-body">
+        <div class="star-window play-star" aria-hidden="true"></div>
         <div class="theory-info">
           <div id="theory-pattern" class="theory-pattern"></div>
           <div id="theory-mood" class="theory-mood"></div>
@@ -110,17 +152,18 @@
       </div>
 
       <div class="play-footer">
-        <button id="btn-hear-scale" class="btn primary">🔊 Hear scale</button>
-        <button id="btn-hear-note" class="btn ghost">🔊 Note</button>
+        <button id="btn-hear-scale" class="btn primary">Hear scale</button>
+        <button id="btn-hear-note" class="btn ghost">Note</button>
         <button id="btn-theory-skip" class="btn ghost">Skip ›</button>
       </div>
 
       <div id="theory-done" class="theory-done hidden">
         <div class="theory-done-card">
-          <div id="theory-done-emoji" class="summary-stars">🎉</div>
+          <div id="theory-done-emoji" class="summary-stars"></div>
           <h2 id="theory-done-headline"></h2>
           <p id="theory-done-detail" class="instructions"></p>
           <div class="theory-done-buttons">
+            <button id="btn-theory-finale" class="btn primary hidden">Sound the star</button>
             <button id="btn-theory-next" class="btn primary">Next scale →</button>
             <button id="btn-theory-again" class="btn ghost">Try again</button>
             <button id="btn-theory-choose" class="btn ghost">Choose another</button>
@@ -139,7 +182,7 @@
         </div>
         <div class="topbar-right">
           <span id="game-score" class="score">0</span>
-          <button class="btn icon btn-open-settings" aria-label="settings">⚙️</button>
+          <button class="btn icon btn-open-settings" aria-label="settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.43-2.53a7.8 7.8 0 0 0 0-1.94l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.68-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65a7.3 7.3 0 0 0-1.68.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64l2.11 1.65a7.8 7.8 0 0 0 0 1.94l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.39 1.08.72 1.68.98l.38 2.65c.04.24.25.42.49.42h4c.24 0 .45-.18.49-.42l.38-2.65a7.3 7.3 0 0 0 1.68-.98l2.49 1a.5.5 0 0 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65Z"/></svg></button>
         </div>
       </div>
 
@@ -168,7 +211,7 @@
       </div>
 
       <div class="play-footer">
-        <button id="btn-hear" class="btn primary">🔊 Hear it</button>
+        <button id="btn-hear" class="btn primary">Hear it</button>
         <button id="btn-skip" class="btn ghost">Skip ›</button>
       </div>
     </section>
@@ -180,12 +223,18 @@
       <p id="summary-score" class="summary-score"></p>
       <p id="summary-detail" class="instructions"></p>
       <div class="actions">
-        <button id="btn-again" class="btn primary big">Sing it again 🎤</button>
+        <button id="btn-again" class="btn primary big">Sing it again</button>
         <button id="btn-to-levels" class="btn ghost">Back to levels</button>
       </div>
     </section>
 
   </main>
+
+  <!-- AUM finale overlay -->
+  <div id="aum" class="aum hidden" aria-live="polite">
+    <div class="aum-word">A U M</div>
+    <p class="aum-sub">every line, sounding from its centre</p>
+  </div>
 
   <!-- Settings sheet -->
   <div id="settings-sheet" class="sheet hidden">
@@ -199,7 +248,7 @@
         <input type="checkbox" id="setting-autoref">
         Play the note for me automatically
       </label>
-      <button id="btn-settings-range" class="btn ghost">🎼 Redo my range finder</button>
+      <button id="btn-settings-range" class="btn ghost">Redo my range finder</button>
       <button id="btn-settings-close" class="btn primary">Done</button>
     </div>
   </div>
