@@ -1,0 +1,16 @@
+{
+  "name": "lori-singing-game",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Sight-singing game with a live 3D note torus — web app + Android shell.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "cap:sync": "npm run build && npx cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.4.2",
+    "@capacitor/cli": "^8.4.2",
+    "@capacitor/core": "^8.4.2"
+  }
+}

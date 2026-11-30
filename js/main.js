@@ -15,6 +15,7 @@ import {
 } from './theory.js';
 import { NoteTorus, PC_COLORS } from './torus3d.js';
 import { MIRROR_LINES, buildMirrorSequence, linePreview, pickCenterD } from './mirror.js';
+import { registerWorker, offerInstall, isNativeApp } from './pwa.js';
 
 const params = new URLSearchParams(location.search);
 const TEST_MODE = params.get('test') === '1';
@@ -982,10 +983,12 @@ if (TEST_MODE) {
 
 showScreen('screen-welcome');
 
-// Offline + "Add to Home Screen" support (skipped in test mode so tests always
-// load fresh files).
-if ('serviceWorker' in navigator && !TEST_MODE) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ });
-  });
+// Offline support, update checks and the install offer (see pwa.js). Skipped
+// in test mode so tests always load fresh files.
+if (!TEST_MODE) {
+  registerWorker();
+  offerInstall();
 }
+const appVersion = document.querySelector('meta[name="app-version"]')?.content ?? '';
+$('app-version').textContent = 'Version ' + (appVersion.startsWith('__') ? 'dev' : appVersion)
+  + (isNativeApp() ? ' · Android app' : '');

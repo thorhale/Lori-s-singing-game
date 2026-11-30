@@ -1,0 +1,12 @@
+node_modules/
+# Build output: `npm run build` assembles the deployable site here.
+www/
+*.log
+.DS_Store
+
+# Native build outputs — the Android project is committed, its artifacts are not.
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/

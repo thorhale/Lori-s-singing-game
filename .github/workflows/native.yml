@@ -1,0 +1,151 @@
+name: Android app
+
+# Builds the Android app (Capacitor shell around the same www/ the website
+# deploys) and, on main, publishes it as a GitHub Release so this link always
+# downloads the newest version:
+#   https://github.com/thorhale/Lori-s-singing-game/releases/latest/download/lori-singing-game.apk
+#
+# Signing: Android only installs an update over the old app (keeping Lori's
+# progress) when both are signed with the same key. The key comes from the
+# ANDROID_KEYSTORE_BASE64 secret if one is set; otherwise GitHub generates one
+# key and keeps reusing it from the Actions cache. That cache is dropped after
+# about 7 days without a build; the release notes say when a new key was made.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'assets/**'
+      - 'icons/**'
+      - 'vendor/**'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'scripts/**'
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/native.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  android:
+    name: Build APK
+    runs-on: ubuntu-latest
+    env:
+      KEY_DIR: ${{ github.workspace }}/../signing
+      ANDROID_KEY_ALIAS: lori
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'lori-singing' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install
+        run: npm ci
+
+      - name: Build www/
+        run: npm run build
+
+      # Always restored; the next step prefers the secret when one is set.
+      - name: Restore the signing key
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../signing
+          key: lori-android-signing-key-v1
+
+      - name: Prepare the signing key
+        id: key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$KEY_DIR"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$KEY_DIR/lori.keystore"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
+          elif [ -f "$KEY_DIR/lori.keystore" ]; then
+            echo "source=cache" >> "$GITHUB_OUTPUT"
+          else
+            keytool -genkeypair -keystore "$KEY_DIR/lori.keystore" -alias "$ANDROID_KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
+              -dname "CN=Lori's Singing Game"
+            echo "source=new" >> "$GITHUB_OUTPUT"
+          fi
+          FP=$(keytool -list -v -keystore "$KEY_DIR/lori.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            | grep -m1 'SHA256:' | awk '{print $2}')
+          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+          echo "ANDROID_KEYSTORE_PATH=$KEY_DIR/lori.keystore" >> "$GITHUB_ENV"
+
+      - name: Sync into the Android project
+        run: npx cap sync android
+
+      - name: Assemble APK
+        working-directory: android
+        run: |
+          VERSION=$(node -p "require('../package.json').version")-${GITHUB_SHA::7}
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName="$VERSION"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/lori-singing-game.apk"
+
+      - name: Check the APK
+        run: |
+          ls -l lori-singing-game.apk
+          unzip -l lori-singing-game.apk | grep -q 'assets/public/index.html'
+          unzip -l lori-singing-game.apk | grep -q 'assets/public/js/main.js'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lori-singing-game-apk
+          path: lori-singing-game.apk
+          retention-days: 14
+
+      - name: Publish to the "Android app" release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY_SOURCE: ${{ steps.key.outputs.source }}
+          KEY_FP: ${{ steps.key.outputs.fingerprint }}
+        run: |
+          NOTE=""
+          if [ "$KEY_SOURCE" = "new" ]; then
+            NOTE=$'\n\n**New signing key in this build.** If an older version is installed, uninstall it first (this resets saved progress), then install this one.'
+          fi
+          BODY="Version ${APP_VERSION} (build ${{ github.run_number }}).
+
+          Install on Android: open this page on the phone, tap **lori-singing-game.apk**, then allow installing from this source if asked. Later versions install over this one.
+
+          Signing key SHA-256: \`${KEY_FP}\` (source: ${KEY_SOURCE})${NOTE}"
+          if gh release view android >/dev/null 2>&1; then
+            gh release upload android lori-singing-game.apk --clobber
+            gh release edit android --title "Android app ${APP_VERSION}" --notes "$BODY" --latest
+          else
+            gh release create android lori-singing-game.apk --target "$GITHUB_SHA" \
+              --title "Android app ${APP_VERSION}" --notes "$BODY" --latest
+          fi

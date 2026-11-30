@@ -1,67 +1,60 @@
-// Offline support. Everything the game needs is cached on first visit, then
-// served "stale-while-revalidate": instantly from the cache, while a fresh
-// copy is fetched in the background for next time. So new versions arrive on
-// the following launch without anyone having to bump a version number.
+// Offline cache for Lori's Singing Game (same scheme as the Psychro planner).
+//
+// Built copies (scripts/build.mjs → www/) have BUILD stamped with the version
+// and git SHA, so every deploy gets a fresh cache name: the new worker
+// downloads the complete file list into its own cache, then deletes the old
+// one. All files therefore come from ONE build — an update can never mix old
+// and new modules — and the page shows "A new version is ready — Reload".
+//
+// The raw repo can also be served directly (local preview, or a Pages site
+// still set to "deploy from branch"). There the placeholders survive, so the
+// worker falls back to RAW_VERSION and stale-while-revalidate: every online
+// visit refreshes the cache in the background, so a raw copy can never get
+// stuck on an old version either.
 
-const CACHE = 'lori-singing-v1';
-const CORE = [
-  './',
-  './index.html',
-  './css/style.css',
-  './manifest.webmanifest',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './js/clefs.js',
-  './js/game.js',
-  './js/instruments.js',
-  './js/main.js',
-  './js/mirror.js',
-  './js/notes.js',
-  './js/pitch.js',
-  './js/rangefinder.js',
-  './js/scalestaff.js',
-  './js/staff.js',
-  './js/star3d.js',
-  './js/theory.js',
-  './js/torus3d.js',
-  './vendor/three/addons/postprocessing/EffectComposer.js',
-  './vendor/three/addons/postprocessing/MaskPass.js',
-  './vendor/three/addons/postprocessing/OutputPass.js',
-  './vendor/three/addons/postprocessing/Pass.js',
-  './vendor/three/addons/postprocessing/RenderPass.js',
-  './vendor/three/addons/postprocessing/ShaderPass.js',
-  './vendor/three/addons/postprocessing/UnrealBloomPass.js',
-  './vendor/three/addons/shaders/CopyShader.js',
-  './vendor/three/addons/shaders/LuminosityHighPassShader.js',
-  './vendor/three/addons/shaders/OutputShader.js',
-  './vendor/three/three.module.min.js',
-  './assets/samples/A2.mp3',
-  './assets/samples/A3.mp3',
-  './assets/samples/A4.mp3',
-  './assets/samples/A5.mp3',
-  './assets/samples/C3.mp3',
-  './assets/samples/C4.mp3',
-  './assets/samples/C5.mp3',
-  './assets/samples/C6.mp3',
-  './assets/samples/Ds3.mp3',
-  './assets/samples/Ds4.mp3',
-  './assets/samples/Ds5.mp3',
-  './assets/samples/Fs2.mp3',
-  './assets/samples/Fs3.mp3',
-  './assets/samples/Fs4.mp3',
-  './assets/samples/Fs5.mp3',
+const BUILD = '__BUILD_VERSION__';
+const RAW = BUILD.charAt(0) === '_';
+const RAW_VERSION = 'raw-v2';
+const CACHE = 'lori-singing-' + (RAW ? RAW_VERSION : BUILD);
+
+// The build replaces the marker with every file in www/. A raw copy has only
+// the shell here; the page sends the rest via the 'warm' message below.
+const PRECACHE = [
+  /*__PRECACHE__*/
 ];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
+const ASSETS = PRECACHE.length ? PRECACHE : SHELL;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then((c) =>
+      Promise.all(ASSETS.map((url) =>
+        // `reload` skips the HTTP cache: a new build must not be filled with
+        // copies the browser cached from the previous one.
+        fetch(new Request(url, { cache: 'reload' }))
+          .then((res) => (res.ok ? c.put(url, res) : undefined))
+          .catch(() => { /* one miss must not abort the whole install */ }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
-    await self.clients.claim();
-  })());
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Raw copies: cache what the page actually loaded, since the shell list
+// cannot name every module.
+self.addEventListener('message', (e) => {
+  const { type, urls } = e.data ?? {};
+  if (type !== 'warm' || !Array.isArray(urls)) return;
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(urls.map((u) =>
+    c.match(u).then((hit) => hit || fetch(u)
+      .then((r) => (r.ok ? c.put(u, r) : undefined))
+      .catch(() => {}))))));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -69,16 +62,29 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
-  const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  const isFont = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
 
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const cached = await cache.match(req, { ignoreSearch: sameOrigin });
-    const fresh = fetch(req).then((res) => {
-      if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+  e.respondWith(caches.open(CACHE).then(async (cache) => {
+    const hit = await cache.match(req, { ignoreSearch: sameOrigin });
+    // A built copy serves its own cache as-is: the whole file set belongs to
+    // one version and is replaced together by the next worker.
+    if (hit && sameOrigin && !RAW) return hit;
+
+    // Raw copies and fonts: stale-while-revalidate. Cache writes ride on
+    // waitUntil — an unawaited put can be dropped when the worker goes idle,
+    // which only shows up later, offline, as a missing file.
+    const refresh = fetch(req).then((res) => {
+      if (res.ok || res.type === 'opaque') {
+        const copy = res.clone();
+        e.waitUntil(cache.put(req, copy));
+      }
       return res;
-    }).catch(() => cached);
-    return cached || fresh;
-  })());
+    });
+    if (hit) {
+      e.waitUntil(refresh.then(() => undefined, () => undefined));
+      return hit;
+    }
+    return refresh;
+  }));
 });

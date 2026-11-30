@@ -1,0 +1,53 @@
+name: Deploy to GitHub Pages
+
+# Publishes www/ (scripts/build.mjs) on every merge to main. The build stamps
+# the version + commit into sw.js, so installed copies of the app see a new
+# cache name, download the new version, and show "A new version is ready".
+#
+# One-time setup by a repo admin (same as the Psychro planner):
+#   Settings → Pages → Source: "GitHub Actions"
+# Until then the build still runs and is verified; only the publish step fails,
+# and Pages keeps serving the repo straight from the branch (which also works —
+# sw.js falls back to background refreshing when it is not stamped).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check every module
+        run: for f in js/*.js sw.js scripts/*.mjs; do node --check "$f"; done
+      - name: Build www/ (stamps version, generates and verifies the offline file list)
+        run: node scripts/build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www/
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

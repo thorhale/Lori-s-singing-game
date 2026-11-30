@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lori\'s Singing Game</string>
+    <string name="title_activity_main">Lori\'s Singing Game</string>
+    <string name="package_name">com.thorhale.lorisinginggame</string>
+    <string name="custom_url_scheme">com.thorhale.lorisinginggame</string>
+</resources>
