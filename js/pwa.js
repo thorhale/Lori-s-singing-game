@@ -7,8 +7,10 @@
 // Inside the Android app (Capacitor) none of this applies: its files ship
 // inside the app, so it skips the worker and the banner entirely.
 
-export const APK_URL =
-  'https://github.com/thorhale/Lori-s-singing-game/releases/latest/download/lori-singing-game.apk';
+// Served from this same site (the Pages deploy copies in the newest release):
+// a github.com link opens in the GitHub app or an in-app browser on many
+// phones and never downloads; a same-site file downloads like any other.
+export const APK_URL = 'lori-singing-game.apk';
 
 const DISMISS_KEY = 'lori.installDismissed';
 const DISMISS_DAYS = 30;
@@ -84,6 +86,7 @@ export function offerInstall() {
   const go = document.getElementById('install-go');
   const apk = document.getElementById('install-apk');
   apk.href = APK_URL;
+  apk.setAttribute('download', 'lori-singing-game.apk');
   apk.classList.toggle('hidden', !isAndroid());
   const show = () => banner.classList.remove('hidden');
 

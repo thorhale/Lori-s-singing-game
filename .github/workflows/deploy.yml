@@ -13,6 +13,11 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  # Redeploy after a new Android build, so the site serves the newest .apk.
+  workflow_run:
+    workflows: ['Android app']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +42,14 @@ jobs:
         run: for f in js/*.js sw.js scripts/*.mjs; do node --check "$f"; done
       - name: Build www/ (stamps version, generates and verifies the offline file list)
         run: node scripts/build.mjs
+      # The site also serves the Android app at /lori-singing-game.apk (copied
+      # from the newest "android" release; skipped if there is none yet).
+      - name: Add the newest Android app
+        run: |
+          curl -fsSL -o www/lori-singing-game.apk \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/android/lori-singing-game.apk" \
+            && ls -l www/lori-singing-game.apk \
+            || { rm -f www/lori-singing-game.apk; echo "No Android release yet; deploying without the .apk"; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: www/

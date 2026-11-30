@@ -36,17 +36,19 @@ function atlasTexture() {
       }
       g.closePath();
     };
-    hex(T * 0.5);
-    g.fillStyle = '#5a5243';
-    g.fill();
-    const face = g.createLinearGradient(0, y0, 0, y0 + T);
-    face.addColorStop(0, '#f4eee2');
-    face.addColorStop(1, '#a89f8c');
-    hex(T * 0.44);
+    // Same tile as the torus: dark bronze face, fine gold rim, gold name.
+    hex(T * 0.48);
+    const face = g.createRadialGradient(x0 + T * 0.4, y0 + T * 0.32, 4, x0 + T / 2, y0 + T / 2, T * 0.5);
+    face.addColorStop(0, '#3a3123');
+    face.addColorStop(1, '#17130d');
     g.fillStyle = face;
     g.fill();
+    hex(T * 0.44);
+    g.lineWidth = 5;
+    g.strokeStyle = label ? '#c9a25f' : 'rgba(201, 162, 95, 0.45)';
+    g.stroke();
     if (label) {
-      g.fillStyle = 'rgba(38, 31, 20, 0.82)';
+      g.fillStyle = '#e9c27a';
       g.font = `700 ${label.length > 1 ? 40 : 50}px "Cinzel", Georgia, serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -153,9 +155,8 @@ export class MirrorStar {
         void main() {
           vec4 tex = texture2D(uMap, vUv);
           if (tex.a < 0.05) discard;
-          vec3 bronze = vec3(0.16, 0.13, 0.085);
-          vec3 base = tex.rgb * mix(vec3(0.4, 0.34, 0.25), bronze, vBlank);
-          vec3 col = base + vColor * vGlow * (0.35 + 0.65 * tex.r);
+          vec3 base = tex.rgb * mix(1.0, 0.75, vBlank);
+          vec3 col = base + vColor * vGlow * 0.55;
           gl_FragColor = vec4(col, tex.a * uAlpha * mix(1.0, 0.75, vBlank));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

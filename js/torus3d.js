@@ -26,7 +26,7 @@ import { MirrorStar } from './star3d.js';
 
 const R = 2.45;        // ring radius (center of the tube)
 const TUBE = 1.22;     // tube radius
-const U = 48;          // cells around the ring (multiple of 12: fifths close)
+const U = 60;          // cells around the ring (multiple of 12: fifths close)
 const V = 24;          // cells around the tube (V/2 ≡ 0 mod 12: thirds close)
 
 export const PC_LABELS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -41,22 +41,11 @@ const WHEEL = [
 export const PC_COLORS = new Array(12);
 FIFTHS_ORDER.forEach((pc, i) => { PC_COLORS[pc] = WHEEL[i]; });
 
-const BRONZE_HEX = '#75674d';
-
-// Mix two hex colours in sRGB (perceptual) space, not linear space, so a small
-// amount of note colour reads as a small tint.
-function mixSrgb(a, b, t) {
-  const ca = new THREE.Color(a).getRGB({}, THREE.SRGBColorSpace);
-  const cb = new THREE.Color(b).getRGB({}, THREE.SRGBColorSpace);
-  return new THREE.Color().setRGB(
-    ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t,
-    THREE.SRGBColorSpace);
-}
 const REDUCED_MOTION = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // Camera poses per view: where the camera sits and what it looks at.
 const VIEWS = {
-  hero:   { pos: [0, 7.4, 9.2],  look: [0, -0.6, 0],  fov: 40, spin: 0.10 },
+  hero:   { pos: [0, 9.4, 13.2], look: [0, -0.2, 0],  fov: 40, spin: 0.10 },
   menu:   { pos: [0, 9.5, 10.5], look: [0, 1.6, 0],   fov: 40, spin: 0.05 },
   play:   { pos: [0, 4.3, 5.6],  look: [0, 1.25, 0],  fov: 50, spin: 0.035 },
   inside: { pos: null,           look: null,          fov: 74, spin: 0.0 },
@@ -67,7 +56,10 @@ const VIEWS = {
   star:     { pos: [0, 0, 10.5], look: [0, 0, 0], fov: 44, spin: 0.02, star: 1, starScale: 0.6, starY: 2.15 },
 };
 
-function hexTileTexture(label) {
+// Tile artwork, shared by every cell: a dark bronze hexagon with a fine gold
+// rim (the "map"), and a mask of its face (the "emissive map") so a lit note
+// glows inside its rim in its own colour instead of washing out the tile.
+function hexCanvas(draw) {
   const S = 128;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -81,32 +73,38 @@ function hexTileTexture(label) {
     }
     g.closePath();
   };
-  // Face: a dark seam, a lit bevel, a flat top, then the note name.
-  hex(S * 0.5);
-  g.fillStyle = '#4a4438';
-  g.fill();
-  const bevel = g.createLinearGradient(0, 0, 0, S);
-  bevel.addColorStop(0, '#fffaf0');
-  bevel.addColorStop(1, '#8d8574');
-  hex(S * 0.46);
-  g.fillStyle = bevel;
-  g.fill();
-  const face = g.createLinearGradient(0, S * 0.15, 0, S * 0.85);
-  face.addColorStop(0, '#e9e3d6');
-  face.addColorStop(1, '#c9c1b0');
-  hex(S * 0.4);
-  g.fillStyle = face;
-  g.fill();
-  g.fillStyle = 'rgba(40, 33, 22, 0.78)';
-  g.font = `700 ${label.length > 1 ? 34 : 42}px "Cinzel", Georgia, serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(label, S / 2, S / 2 + 3);
+  draw(g, hex, S);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
+
+const TILE_FACE = () => hexCanvas((g, hex, S) => {
+  hex(S * 0.48);
+  const face = g.createRadialGradient(S * 0.4, S * 0.32, 4, S / 2, S / 2, S * 0.5);
+  face.addColorStop(0, '#3a3123');
+  face.addColorStop(1, '#17130d');
+  g.fillStyle = face;
+  g.fill();
+  hex(S * 0.44);
+  g.lineWidth = 5;
+  g.strokeStyle = '#c9a25f';
+  g.stroke();
+});
+
+const TILE_GLOW = () => hexCanvas((g, hex, S) => {
+  hex(S * 0.42);
+  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.45);
+  glow.addColorStop(0, '#ffffff');
+  glow.addColorStop(1, '#8a8a8a');
+  g.fillStyle = glow;
+  g.fill();
+  hex(S * 0.44);
+  g.lineWidth = 5;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+});
 
 // Point on the torus surface plus its local frame, for ring angle u and tube
 // angle v (both radians).
@@ -141,7 +139,7 @@ export class NoteTorus {
     this.scene.fog = new THREE.FogExp2(0x0f0e0c, 0.045);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
 
-    this.scene.add(new THREE.AmbientLight(0xfff1dc, 0.4));
+    this.scene.add(new THREE.AmbientLight(0xfff1dc, 0.75));
     const key = new THREE.DirectionalLight(0xffe2b0, 1.35);
     key.position.set(3, 8, 5);
     this.scene.add(key);
@@ -186,7 +184,7 @@ export class NoteTorus {
 
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.62);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.7);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -224,20 +222,22 @@ export class NoteTorus {
     const scale = new THREE.Vector3();
     const rowH = (2 * Math.PI * TUBE) / V;
 
+    const face = TILE_FACE();
+    const glowMask = TILE_GLOW();
     perPc.forEach((cells, pc) => {
       const color = new THREE.Color(PC_COLORS[pc]);
       const mat = new THREE.MeshStandardMaterial({
-        map: hexTileTexture(PC_LABELS[pc]),
-        color: mixSrgb(BRONZE_HEX, PC_COLORS[pc], 0.06),
+        map: face,
         emissive: color,
-        emissiveIntensity: 0.04,
-        roughness: 0.55,
-        metalness: 0.4,
+        emissiveMap: glowMask,
+        emissiveIntensity: 0,
+        roughness: 0.38,
+        metalness: 0.65,
         side: THREE.DoubleSide,
         transparent: true,
-        alphaTest: 0.02,
+        alphaTest: 0.3,
       });
-      mat.userData.base = 0.04;
+      mat.userData.base = 0;
       this._patchMaterial(mat);
       this.materials.push(mat);
 
@@ -248,7 +248,10 @@ export class NoteTorus {
         const tangentV = new THREE.Vector3().crossVectors(normal, tangentU).normalize();
         const ringW = (2 * Math.PI * (R + TUBE * Math.cos(vAng))) / U;
         basis.makeBasis(tangentU, tangentV, normal);
-        scale.set(ringW * 1.06, rowH * 1.24, 1);
+        // Uniform scale keeps every tile a true hexagon (no stretched ovals):
+        // the largest hex that fits both the ring spacing and the row spacing.
+        const size = Math.min(ringW / Math.sqrt(3), rowH / 1.5) * 0.94;
+        scale.set(size * 2, size * 2, 1);
         m4.copy(basis).scale(scale).setPosition(pos.addScaledVector(normal, 0.004));
         mesh.setMatrixAt(i, m4);
         angles[i * 2] = uAng;
@@ -288,7 +291,7 @@ varying vec2 vAngles;`)
 float sheen = 0.5 + 0.5 * sin(vAngles.x * 3.0 - uTime * 0.6 + vAngles.y);
 totalEmissiveRadiance *= 0.75 + 0.5 * sheen;
 float d = abs(mod(vAngles.x - uWavePhase + 3.14159, 6.28318) - 3.14159);
-totalEmissiveRadiance += emissive * uWave * 3.2 * exp(-d * d * 14.0);`);
+totalEmissiveRadiance += emissive * uWave * 1.8 * exp(-d * d * 14.0);`);
     };
   }
 
@@ -379,14 +382,14 @@ totalEmissiveRadiance += emissive * uWave * 3.2 * exp(-d * d * 14.0);`);
     // --- glow targets per pitch class
     for (let pc = 0; pc < 12; pc++) {
       let g = this.materials[pc].userData.base;
-      if (pc === demo) g = 0.15 + 1.1 * demoAmt;
+      if (pc === demo) g = 0.1 + 0.75 * demoAmt;
       if (this.scaleSet?.has(pc)) g = 0.42;
-      if (this.target === pc) g = Math.max(g, 0.55 + 0.35 * Math.sin(t * 3.2));
+      if (this.target === pc) g = Math.max(g, 0.4 + 0.25 * Math.sin(t * 3.2));
       if (this.sung?.pc === pc) {
         const onTarget = this.target === pc;
-        g = Math.max(g, (onTarget ? 1.6 : 1.05) * (0.45 + 0.55 * this.sung.closeness));
+        g = Math.max(g, (onTarget ? 1.15 : 0.8) * (0.45 + 0.55 * this.sung.closeness));
       }
-      g += this.flashes[pc] * 3.2;
+      g += this.flashes[pc] * 1.8;
       this.flashes[pc] *= Math.exp(-2.4 * dt);
       this.glowTarget[pc] = g;
       this.glow[pc] += (g - this.glow[pc]) * ease(9);
