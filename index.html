@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0f0e0c">
   <title>Lori’s Singing Game</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sing!">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
@@ -64,9 +70,30 @@
       </div>
       <div id="level-list"></div>
       <div class="actions">
+        <button id="btn-open-mirror" class="btn accent mirror-btn"><span class="mini-star" aria-hidden="true">✶</span> The Mirror Star</button>
         <button id="btn-open-scales" class="btn accent">Scales &amp; Modes</button>
         <button class="btn ghost btn-open-settings">Settings</button>
       </div>
+    </section>
+
+    <!-- Mirror Star picker -->
+    <section id="screen-mirror" class="screen menu">
+      <div class="topbar">
+        <button id="btn-mirror-back" class="btn icon" aria-label="back">‹</button>
+        <div class="topbar-mid"><div class="topbar-title">The Mirror Star</div></div>
+        <span class="top-spacer"></span>
+      </div>
+      <div class="star-window menu-star" aria-hidden="true"></div>
+      <div class="mirror-intro">
+        <p>On a piano, the black keys are arranged as a <em>perfect mirror around D</em>.
+          So every line on this star starts at D: sing it climbing on one side with sharps,
+          then falling on the mirror side with flats — and watch both sides meet.</p>
+      </div>
+      <div id="mirror-list" class="scale-list"></div>
+      <button id="btn-finale" class="btn primary big finale-btn">Sound the star</button>
+      <p id="finale-note" class="instructions small"></p>
+      <p class="credits">Star and mirror idea from Áureo Puerta Carreño’s
+        “The Secret Pattern of Music” (thesecretpatternofmusic.com).</p>
     </section>
 
     <!-- Scales & modes picker -->
@@ -100,6 +127,7 @@
       </div>
 
       <div class="play-body">
+        <div class="star-window play-star" aria-hidden="true"></div>
         <div class="theory-info">
           <div id="theory-pattern" class="theory-pattern"></div>
           <div id="theory-mood" class="theory-mood"></div>
@@ -135,6 +163,7 @@
           <h2 id="theory-done-headline"></h2>
           <p id="theory-done-detail" class="instructions"></p>
           <div class="theory-done-buttons">
+            <button id="btn-theory-finale" class="btn primary hidden">Sound the star</button>
             <button id="btn-theory-next" class="btn primary">Next scale →</button>
             <button id="btn-theory-again" class="btn ghost">Try again</button>
             <button id="btn-theory-choose" class="btn ghost">Choose another</button>
@@ -200,6 +229,12 @@
     </section>
 
   </main>
+
+  <!-- AUM finale overlay -->
+  <div id="aum" class="aum hidden" aria-live="polite">
+    <div class="aum-word">A U M</div>
+    <p class="aum-sub">every line, sounding from its centre</p>
+  </div>
 
   <!-- Settings sheet -->
   <div id="settings-sheet" class="sheet hidden">

@@ -483,6 +483,7 @@ h3 { font-size: 1.15rem; }
   display: flex; flex-direction: column; gap: var(--s3);
 }
 .theory-done-buttons { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s2); }
+.theory-done-buttons .btn { letter-spacing: 0.07em; padding: 0 var(--s3); }
 
 /* --------------------------------------------------------------- settings sheet */
 .sheet {
@@ -512,3 +513,72 @@ h3 { font-size: 1.15rem; }
 @media (min-width: 700px) {
   h1 { font-size: 3rem; }
 }
+
+/* --------------------------------------------------------------- mirror star */
+/* Transparent windows the 3D star shows through. */
+.star-window { display: none; pointer-events: none; }
+.menu-star { display: block; flex: none; height: 36vh; min-height: 230px; margin: calc(-1 * var(--s2)) 0; }
+body.mirror-mode .play-star { display: block; flex: 1 1 auto; min-height: 30vh; }
+body.mirror-mode #screen-theory .theory-info { display: none; }
+body.mirror-mode #screen-theory .play-body { justify-content: flex-end; }
+body[data-screen="screen-mirror"] #torus-canvas,
+body.mirror-mode[data-screen="screen-theory"] #torus-canvas { opacity: 1; filter: none; }
+body[data-screen="screen-mirror"] .vignette,
+body.mirror-mode .vignette {
+  background: radial-gradient(130% 80% at 50% 30%, transparent 50%, rgba(8, 7, 6, 0.8) 100%);
+}
+
+.mini-star { color: var(--gold-hi); font-size: 1.1rem; letter-spacing: 0; text-shadow: 0 0 10px var(--gold); }
+.mirror-btn { border-color: rgba(233, 194, 122, 0.5); }
+
+.mirror-intro {
+  font-family: var(--serif-text); font-size: 1.12rem; line-height: 1.45; text-align: center;
+  color: var(--ink); background: var(--glass); border: 1px solid var(--hair);
+  border-radius: var(--r-md); padding: var(--s3) var(--s4);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.mirror-intro em { color: var(--gold-hi); font-style: italic; }
+
+/* Line cards: a hex badge in the line's colour plus its two arms. */
+.line-badge {
+  flex: none; width: 40px; height: 46px; display: grid; place-items: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(135deg, var(--line) 50%, var(--line-2, var(--line)) 50%);
+  color: #1b160e; font-family: var(--serif-display); font-weight: 700; font-size: 0.85rem;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--line) 60%, transparent));
+}
+.line-notes {
+  font-family: var(--serif-display); font-size: 0.74rem; letter-spacing: 0.06em;
+  color: var(--line); opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.scale-card.done { border-color: color-mix(in srgb, var(--line) 45%, transparent); }
+
+.finale-btn { margin-top: var(--s2); }
+.finale-btn[disabled] {
+  filter: grayscale(0.7) brightness(0.6); box-shadow: none; cursor: default; opacity: 0.6;
+}
+
+/* AUM: the finale's closing word. */
+.aum {
+  position: fixed; inset: 0; z-index: 9; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3);
+}
+.aum-word {
+  font-family: var(--serif-display); font-weight: 600; font-size: clamp(3rem, 16vw, 5.5rem);
+  letter-spacing: 0.4em; padding-left: 0.4em; color: var(--gold-hi);
+  text-shadow: 0 0 30px var(--gold), 0 0 80px rgba(233, 194, 122, 0.6);
+  animation: aum-in 6s ease both;
+}
+.aum-sub {
+  font-family: var(--serif-text); font-style: italic; color: var(--ink); font-size: 1.25rem;
+  animation: aum-in 6s 0.4s ease both;
+}
+@keyframes aum-in {
+  0% { opacity: 0; transform: scale(0.92); filter: blur(6px); }
+  25% { opacity: 1; transform: none; filter: none; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) { .aum-word, .aum-sub { animation-duration: 0.01s; animation-fill-mode: none; } }
+body.finale main { opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+body.finale #torus-canvas { opacity: 1; filter: none; }

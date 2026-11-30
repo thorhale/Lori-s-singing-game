@@ -9,7 +9,8 @@
 //
 // Public API (all safe to call at any time):
 //   const t = NoteTorus.create(canvas)   // null if WebGL is unavailable
-//   t.setView('hero' | 'menu' | 'play' | 'inside')
+//   t.setView('hero' | 'menu' | 'play' | 'inside' | 'starmenu' | 'star' | 'starfinale')
+//   t.star                               // the Mirror Star (see star3d.js)
 //   t.setSung(midiFloat | null)          // live voice
 //   t.setTarget(pitchClass | null)       // the note to sing
 //   t.setScale(pitchClasses[] | null)    // softly lit set (scales & modes)
@@ -21,6 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { MirrorStar } from './star3d.js';
 
 const R = 2.45;        // ring radius (center of the tube)
 const TUBE = 1.22;     // tube radius
@@ -58,6 +60,11 @@ const VIEWS = {
   menu:   { pos: [0, 9.5, 10.5], look: [0, 1.6, 0],   fov: 40, spin: 0.05 },
   play:   { pos: [0, 4.3, 5.6],  look: [0, 1.25, 0],  fov: 50, spin: 0.035 },
   inside: { pos: null,           look: null,          fov: 74, spin: 0.0 },
+  // Mirror Star views: the torus folds away and the star takes the stage.
+  // `starY` lifts the star (practice screen keeps it above the staff panel).
+  starmenu: { pos: [0, 0, 10.5], look: [0, 0, 0], fov: 44, spin: 0.02, star: 1, starScale: 0.56, starY: 3.3 },
+  starfinale: { pos: [0, 0, 10.5], look: [0, 0, 0], fov: 44, spin: 0.02, star: 1, starScale: 1, starY: 0 },
+  star:     { pos: [0, 0, 10.5], look: [0, 0, 0], fov: 44, spin: 0.02, star: 1, starScale: 0.6, starY: 2.15 },
 };
 
 function hexTileTexture(label) {
@@ -158,6 +165,10 @@ export class NoteTorus {
     this._buildCells();
     this._buildDust();
 
+    this.star = new MirrorStar();
+    this.scene.add(this.star.group);
+    this.starMix = 0; // 0 = torus on stage, 1 = star on stage
+
     // Per-pitch-class glow, eased toward a target each frame.
     this.glow = new Float32Array(12);
     this.glowTarget = new Float32Array(12);
@@ -252,7 +263,9 @@ export class NoteTorus {
     // A faint dark core so gaps between cells read as depth, not holes.
     const core = new THREE.Mesh(
       new THREE.TorusGeometry(R, TUBE * 0.965, 48, 128),
-      new THREE.MeshStandardMaterial({ color: 0x14120e, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({
+        color: 0x14120e, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide, transparent: true,
+      }),
     );
     core.rotation.x = Math.PI / 2;
     this.core = core;
@@ -427,10 +440,37 @@ totalEmissiveRadiance += emissive * uWave * 3.2 * exp(-d * d * 14.0);`);
     this.lamp.position.copy(this.camPos);
     this.lamp.intensity += ((inside ? 2.2 : 0) - this.lamp.intensity) * ease(2);
 
+    this._updateStar(dt, t, view, ease);
+
     if (this.lowPower) this.renderer.render(this.scene, this.camera);
     else this.composer.render(dt);
     this._watchFrameRate();
     requestAnimationFrame(this._loop);
+  }
+
+  // Cross-fades torus ↔ star: the torus shrinks and fades as if its two
+  // poles were opening out, and the star grows into its place.
+  _updateStar(dt, t, view, ease) {
+    const goal = view.star ?? 0;
+    this.starMix += (goal - this.starMix) * ease(goal ? 2.4 : 1.8);
+    const m = this.starMix;
+    this.torus.visible = m < 0.985;
+    this.torus.scale.setScalar(1 - 0.45 * m);
+    for (const mat of this.materials) mat.opacity = 1 - m;
+    this.core.material.opacity = 1 - m;
+
+    const g = this.star.group;
+    // Off-stage views keep the star's last size/place while it fades.
+    this._starScale = view.starScale ?? this._starScale ?? 1;
+    this._starY = view.starY ?? this._starY ?? 0;
+    const sc = this._starScale * (0.55 + 0.45 * m);
+    g.scale.setScalar(g.scale.x + (sc - g.scale.x) * ease(3));
+    g.position.y += (this._starY - g.position.y) * ease(3);
+    if (!REDUCED_MOTION) {
+      g.rotation.x = Math.sin(t * 0.31) * 0.12;
+      g.rotation.y = Math.sin(t * 0.23) * 0.16;
+    }
+    this.star.update(dt, t, this.sung, m);
   }
 
   // Older phones: if the first couple of seconds run slowly, drop the bloom
