@@ -12,9 +12,9 @@ const PIANO_SAMPLES = {
 };
 
 export const INSTRUMENT_INFO = [
-  { id: 'piano', label: 'Grand piano', emoji: '🎹' },
-  { id: 'epiano', label: 'Warm e-piano', emoji: '🎛️' },
-  { id: 'flute', label: 'Soft flute', emoji: '🪈' },
+  { id: 'piano', label: 'Piano', emoji: '🎹' },
+  { id: 'epiano', label: 'E-piano', emoji: '🎛️' },
+  { id: 'flute', label: 'Flute', emoji: '🪈' },
 ];
 
 export class Instruments {

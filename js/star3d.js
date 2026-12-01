@@ -49,7 +49,7 @@ function atlasTexture() {
     g.stroke();
     if (label) {
       g.fillStyle = '#e9c27a';
-      g.font = `700 ${label.length > 1 ? 40 : 50}px "Cinzel", Georgia, serif`;
+      g.font = `600 ${label.length > 1 ? 40 : 48}px "Inter", -apple-system, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(label, x0 + T / 2, y0 + T / 2 + 3);

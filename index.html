@@ -15,7 +15,7 @@
   <meta name="app-version" content="__BUILD_VERSION__">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     { "imports": {
@@ -32,9 +32,9 @@
     <!-- Welcome -->
     <section id="screen-welcome" class="screen center active">
       <header class="welcome-head">
-        <p class="eyebrow">a sight-singing game</p>
+        <p class="eyebrow">A sight-singing game</p>
         <h1>Lori’s<br>Singing Game</h1>
-        <p class="tagline">see a note · sing it · watch it glow</p>
+        <p class="tagline">See a note. Sing it. Watch it glow.</p>
       </header>
       <div class="welcome-space" aria-label="The note torus: drag to spin it, tap to play a note"></div>
       <div class="actions">
@@ -78,11 +78,11 @@
       <h2>Pick a level</h2>
       <div class="range-chip">
         <span id="range-chip-text"></span>
-        <button id="btn-redo-range" class="btn tiny">redo</button>
+        <button id="btn-redo-range" class="btn tiny">Redo</button>
       </div>
       <div id="level-list"></div>
       <div class="actions">
-        <button id="btn-open-mirror" class="btn accent mirror-btn"><span class="mini-star" aria-hidden="true">✶</span> The Mirror Star</button>
+        <button id="btn-open-mirror" class="btn accent mirror-btn">The Mirror Star</button>
         <button id="btn-open-scales" class="btn accent">Scales &amp; Modes</button>
         <button class="btn ghost btn-open-settings">Settings</button>
       </div>
@@ -91,7 +91,7 @@
     <!-- Mirror Star picker -->
     <section id="screen-mirror" class="screen menu">
       <div class="topbar">
-        <button id="btn-mirror-back" class="btn icon" aria-label="back">‹</button>
+        <button id="btn-mirror-back" class="btn icon" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="topbar-mid"><div class="topbar-title">The Mirror Star</div></div>
         <span class="top-spacer"></span>
       </div>
@@ -111,7 +111,7 @@
     <!-- Scales & modes picker -->
     <section id="screen-scales" class="screen menu">
       <div class="topbar">
-        <button id="btn-scales-back" class="btn icon" aria-label="back">‹</button>
+        <button id="btn-scales-back" class="btn icon" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="topbar-mid"><div class="topbar-title">Scales &amp; Modes</div></div>
         <span class="top-spacer"></span>
       </div>
@@ -120,7 +120,7 @@
       <div id="scale-roots" class="chip-row roots"></div>
       <label class="toggle">
         <input type="checkbox" id="scale-updown" checked>
-        Sing up <em>and</em> back down
+        <span>Sing up <em>and</em> back down</span>
       </label>
       <div id="scale-list" class="scale-list"></div>
     </section>
@@ -128,7 +128,7 @@
     <!-- Scale / mode practice -->
     <section id="screen-theory" class="screen play">
       <div class="topbar">
-        <button id="btn-theory-back" class="btn icon" aria-label="back">‹</button>
+        <button id="btn-theory-back" class="btn icon" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="topbar-mid">
           <div id="theory-title" class="topbar-title"></div>
           <div id="theory-progress" class="topbar-sub"></div>
@@ -187,7 +187,7 @@
     <!-- Game -->
     <section id="screen-game" class="screen play">
       <div class="topbar">
-        <button id="btn-game-back" class="btn icon" aria-label="back">‹</button>
+        <button id="btn-game-back" class="btn icon" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="topbar-mid">
           <div id="game-level-name" class="topbar-title"></div>
           <div id="game-progress" class="topbar-sub"></div>
@@ -246,7 +246,7 @@
   <!-- AUM finale overlay -->
   <div id="aum" class="aum hidden" aria-live="polite">
     <div class="aum-word">A U M</div>
-    <p class="aum-sub">every line, sounding from its centre</p>
+    <p class="aum-sub">Every line, sounding from its centre.</p>
   </div>
 
   <!-- "New version ready" toast -->
