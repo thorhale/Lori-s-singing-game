@@ -85,7 +85,7 @@ export class TorusTiles {
     };
 
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x8a6a3c, metalness: 0.88, roughness: 0.3, envMapIntensity: 1.0,
+      color: 0xffffff, metalness: 0.85, roughness: 0.3, envMapIntensity: 1.0,
       transparent: true,
     });
     mat.onBeforeCompile = (shader) => this._patch(shader);
@@ -188,8 +188,8 @@ vFace = smoothstep(0.75, 0.97, normal.z);`);
 varying vec3 vGlow;
 varying float vFace;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-// Dark bronze top, bright gold bevel: the rim catches the light.
-diffuseColor.rgb *= mix(vec3(1.55, 1.25, 0.8), vec3(0.42, 0.36, 0.3), vFace);`)
+// Royal purple: an amethyst top inside a gold bevelled rim.
+diffuseColor.rgb = mix(vec3(0.95, 0.68, 0.30), vec3(0.24, 0.10, 0.42), vFace);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += vGlow * (0.3 + 0.7 * vFace);`);
   }

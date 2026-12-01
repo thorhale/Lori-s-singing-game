@@ -18,9 +18,12 @@ function autoCorrelate(buf, sampleRate) {
   rms = Math.sqrt(rms / buf.length);
   if (rms < RMS_GATE) return { freq: null, rms };
 
-  // Trim leading/trailing samples below a threshold relative to the frame,
-  // which sharpens the correlation peak on note attacks.
-  const thres = 0.2;
+  // Trim leading/trailing samples below 20% of this frame's peak, which
+  // sharpens the correlation peak on note attacks. Relative, not absolute:
+  // a fixed 0.2 cut-off threw away every frame of soft singing (peak < 0.2).
+  let peak = 0;
+  for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+  const thres = 0.2 * peak;
   let r1 = 0, r2 = buf.length - 1;
   for (let i = 0; i < buf.length / 2; i++) {
     if (Math.abs(buf[i]) < thres) r1 = i; else break;

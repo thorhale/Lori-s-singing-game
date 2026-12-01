@@ -1,7 +1,7 @@
 {
   "name": "lori-singing-game",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Sight-singing game with a live 3D note torus — web app + Android shell.",
   "type": "module",
   "scripts": {

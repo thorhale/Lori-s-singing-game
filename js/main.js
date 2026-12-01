@@ -11,7 +11,7 @@ import {
 } from './game.js';
 import { ScaleStaff } from './scalestaff.js';
 import {
-  SCALES, ROOT_NAMES, stepPattern, buildScaleSequence, scaleTitle,
+  SCALES, ROOT_NAMES, stepPattern, buildScaleSequence, scaleTitle, pickRootMidi,
 } from './theory.js';
 import { NoteTorus, PC_COLORS } from './torus3d.js';
 import { MIRROR_LINES, buildMirrorSequence, linePreview, pickCenterD } from './mirror.js';
@@ -41,9 +41,13 @@ const state = {
   staff: null,
   rangeStaff: null,
   mode: null, // 'range' | 'game' | null — routes pitch frames
-  settings: store.get('lori.settings', {
+  // Stored settings are merged over the defaults so new options get a value.
+  settings: {
     instrument: 'piano', autoRef: true, tolerance: 'normal',
-  }),
+    solfege: true,     // show do-re-mi under note names
+    challenge: false,  // hide the tuner: sing by ear
+    ...store.get('lori.settings', {}),
+  },
   range: store.get('lori.range', null),
   progress: store.get('lori.progress', {}),
   // game round
@@ -82,6 +86,16 @@ const state = {
 
 function prettyName(midi, { octave = false } = {}) {
   return noteName(midi, { octave }).replace('#', '♯').replace('b', '♭');
+}
+
+// Movable-do syllables, sharps spelled ascending (di ri fi si li).
+const SOLFEGE = ['do', 'di', 're', 'ri', 'mi', 'fa', 'fi', 'sol', 'si', 'la', 'li', 'ti'];
+const solfege = (midi, tonicPc = 0) => SOLFEGE[(((midi - tonicPc) % 12) + 12) % 12];
+
+// Sung the right note in the wrong octave? (cents measured to the target)
+function octaveOff(cents) {
+  if (cents == null || Math.abs(Math.abs(cents) - 1200) > 80) return null;
+  return cents < 0 ? 'octLow' : 'octHigh';
 }
 
 const LIVE_SCREENS = new Set(['screen-game', 'screen-range', 'screen-theory']);
@@ -354,22 +368,41 @@ function startLevel(level) {
   $('game-level-name').textContent = level.name;
   showScreen('screen-game');
   state.mode = 'game';
-  nextNote();
+  // Set the key first: ears find the "home" note before anything else, so
+  // each round opens with do–mi–sol–do (C major, the key of levels 1–3).
+  nextNote(playHome());
 }
+
+// Plays the home arpeggio near the middle of the singer's range and pauses
+// matching meanwhile. Returns its length in seconds.
+function playHome() {
+  if (!state.instruments) return 0;
+  const c = pickRootMidi(0, 12, state.range);
+  const secs = state.instruments.playSequence(
+    [c, c + 4, c + 7, c + 12], state.settings.instrument, { noteDur: 0.3, gap: 0.04 });
+  state.refPlayingUntil = performance.now() + secs * 1000 + 250;
+  setFeedback('home');
+  return secs;
+}
+
+$('btn-home').addEventListener('click', () => {
+  if (state.mode === 'game' && !state.advancing) playHome();
+});
 
 function currentTarget() { return state.round[state.noteIdx]; }
 
-function nextNote() {
+function nextNote(delaySecs = 0) {
   const midi = currentTarget();
   state.matcher = new NoteMatcher(midi, toleranceCents());
   state.advancing = false;
   state.staff.setNote(midi);
   state.staff.setNoteState('idle');
-  $('note-label').textContent = prettyName(midi);
+  $('note-label').innerHTML = prettyName(midi)
+    + (state.settings.solfege ? ` <span class="solfege">${solfege(midi)}</span>` : '');
   $('game-progress').textContent = `Note ${state.noteIdx + 1} of ${state.round.length}`;
   $('game-score').textContent = state.score;
   $('streak').textContent = state.streak >= 2 ? `✦ ${state.streak} in a row ✦` : '';
-  setFeedback('listen');
+  setFeedback(delaySecs > 0 ? 'home' : 'listen');
   setHoldBar(0);
   clearTimeout(state.hintTimer);
   state.hintTimer = setTimeout(() => {
@@ -377,7 +410,13 @@ function nextNote() {
   }, 12000);
   setHint('');
   torus?.setTarget(pcOf(midi));
-  if (state.settings.autoRef) playReference();
+  if (delaySecs > 0) {
+    // The home chord is still playing: give the note right after it.
+    setTimeout(() => {
+      if (state.mode !== 'game' || currentTarget() !== midi) return;
+      if (state.settings.autoRef) playReference(); else setFeedback('sing');
+    }, delaySecs * 1000 + 150);
+  } else if (state.settings.autoRef) playReference();
   else setFeedback('sing');
 }
 
@@ -411,7 +450,8 @@ $('btn-game-back').addEventListener('click', () => {
 function gameFrame(frame) {
   if (state.advancing) return;
   if (performance.now() < state.refPlayingUntil) {
-    setFeedback('listen');
+    // Keep "Hear home…" up while the home chord plays.
+    if ($('feedback').dataset.kind !== 'home') setFeedback('listen');
     return;
   }
   const st = state.matcher.update(frame);
@@ -421,9 +461,13 @@ function gameFrame(frame) {
     return;
   }
   setMeter(st.cents);
+  const oct = octaveOff(st.cents);
   if (st.state === 'good') {
     state.staff.setNoteState('good');
     setFeedback('good');
+  } else if (oct) {
+    state.staff.setNoteState('idle');
+    setFeedback(oct);
   } else if (st.state === 'high') {
     state.staff.setNoteState('idle');
     setFeedback('high');
@@ -587,7 +631,8 @@ function theoryNextNote() {
   state.scaleStaff.scrollToNote(state.scaleIdx);
   const label = state.scaleSpellings?.[state.scaleIdx]?.label ?? prettyName(midi);
   $('theory-progress').textContent =
-    `Note ${state.scaleIdx + 1} of ${state.scaleNotes.length} — sing ${label}`;
+    `Note ${state.scaleIdx + 1} of ${state.scaleNotes.length} — sing ${label}`
+    + (state.settings.solfege && state.practice === 'scale' ? ` (${solfege(midi, state.scaleRoot)})` : '');
   torus?.setTarget(pcOf(midi));
   torus?.star.setStep(state.scaleIdx);
   setTheoryFeedback('listen');
@@ -642,6 +687,8 @@ function theoryFrame(frame) {
   if (st.state === 'good') {
     state.scaleStaff.setNoteState(state.scaleIdx, 'good');
     setTheoryFeedback('good');
+  } else if (octaveOff(st.cents)) {
+    setTheoryFeedback(octaveOff(st.cents));
   } else if (st.state === 'high') {
     setTheoryFeedback('high');
   } else if (st.state === 'low') {
@@ -853,7 +900,12 @@ function stopFinale() {
 }
 
 // Theory-screen feedback widgets (mirror the game's, with their own elements).
+// Challenge mode sings by ear: no higher/lower hints.
+const HINT_KINDS = new Set(['high', 'low', 'octLow', 'octHigh']);
+const visibleKind = (kind) => (state.settings.challenge && HINT_KINDS.has(kind) ? 'sing' : kind);
+
 function setTheoryFeedback(kind) {
+  kind = visibleKind(kind);
   const f = FEEDBACK[kind];
   const el = $('theory-feedback');
   if (el.dataset.kind === kind) return;
@@ -887,9 +939,13 @@ const FEEDBACK = {
   high: { text: '↓ A little lower', cls: 'off' },
   low: { text: '↑ A little higher', cls: 'off' },
   success: { text: '✦ Beautiful ✦', cls: 'success' },
+  home: { text: 'Hear home: do · mi · sol · do', cls: 'listen' },
+  octLow: { text: '↑ Right note — sing it an octave higher', cls: 'off' },
+  octHigh: { text: '↓ Right note — sing it an octave lower', cls: 'off' },
 };
 
 function setFeedback(kind) {
+  kind = visibleKind(kind);
   const f = FEEDBACK[kind];
   const el = $('feedback');
   if (el.dataset.kind === kind) return;
@@ -965,9 +1021,21 @@ function renderSettings() {
     tolWrap.appendChild(btn);
   }
 
+  $('setting-solfege').checked = state.settings.solfege;
+  $('setting-challenge').checked = state.settings.challenge;
   const auto = $('setting-autoref');
   auto.checked = state.settings.autoRef;
 }
+
+$('setting-solfege').addEventListener('change', (e) => {
+  state.settings.solfege = e.target.checked;
+  saveSettings();
+});
+$('setting-challenge').addEventListener('change', (e) => {
+  state.settings.challenge = e.target.checked;
+  document.body.classList.toggle('challenge', state.settings.challenge);
+  saveSettings();
+});
 
 $('setting-autoref').addEventListener('change', (e) => {
   state.settings.autoRef = e.target.checked;
@@ -1016,6 +1084,7 @@ if (TEST_MODE) {
 
 // ------------------------------------------------------------------ boot
 
+document.body.classList.toggle('challenge', !!state.settings.challenge);
 showScreen('screen-welcome');
 
 // Offline support, update checks and the install offer (see pwa.js). Skipped

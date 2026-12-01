@@ -6,6 +6,11 @@ until you nail it.
 
 ## Features
 
+- **Teaches like a music teacher** — each round opens with the home chord
+  (do–mi–sol–do) so the ear knows the key; note names come with do-re-mi
+  syllables; singing the right note in the wrong octave gets “right note —
+  an octave higher/lower”; and **Challenge** mode (Settings) hides the tuner
+  so you sing by ear.
 - **Real pitch detection** — autocorrelation-based detection tuned for the
   singing voice, with a live tuner meter and gentle “a little higher / lower”
   guidance.

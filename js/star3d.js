@@ -36,11 +36,11 @@ function atlasTexture() {
       }
       g.closePath();
     };
-    // Same tile as the torus: dark bronze face, fine gold rim, gold name.
+    // Same tile as the torus: amethyst face, fine gold rim, gold name.
     hex(T * 0.48);
     const face = g.createRadialGradient(x0 + T * 0.4, y0 + T * 0.32, 4, x0 + T / 2, y0 + T / 2, T * 0.5);
-    face.addColorStop(0, '#3a3123');
-    face.addColorStop(1, '#17130d');
+    face.addColorStop(0, '#4a2675');
+    face.addColorStop(1, '#1d0c33');
     g.fillStyle = face;
     g.fill();
     hex(T * 0.44);
