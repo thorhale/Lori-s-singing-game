@@ -401,7 +401,7 @@ function nextNote(delaySecs = 0) {
     + (state.settings.solfege ? ` <span class="solfege">${solfege(midi)}</span>` : '');
   $('game-progress').textContent = `Note ${state.noteIdx + 1} of ${state.round.length}`;
   $('game-score').textContent = state.score;
-  $('streak').textContent = state.streak >= 2 ? `✦ ${state.streak} in a row ✦` : '';
+  $('streak').textContent = state.streak >= 2 ? `${state.streak} in a row` : '';
   setFeedback(delaySecs > 0 ? 'home' : 'listen');
   setHoldBar(0);
   clearTimeout(state.hintTimer);
@@ -730,7 +730,7 @@ function theoryFinish() {
     state.theoryDone[`${state.scaleDef.id}:${state.scaleRoot}`] = true;
     store.set('lori.theoryDone', state.theoryDone);
   }
-  $('theory-done-emoji').innerHTML = perfect ? '★' : '✦';
+  $('theory-done-emoji').innerHTML = perfect ? '✓' : '♪';
   if (perfect) torus?.celebrate();
   $('theory-done-headline').textContent = perfect
     ? `You sang the whole ${state.scaleDef.name}!`
@@ -840,7 +840,7 @@ function mirrorFinish(perfect, hit, total) {
     torus?.celebrate();
   }
   const unlockedNow = perfect && !wasAllDone && allMirrorDone();
-  $('theory-done-emoji').innerHTML = perfect ? '✶' : '✦';
+  $('theory-done-emoji').innerHTML = perfect ? '✓' : '♪';
   $('theory-done-headline').textContent = unlockedNow
     ? 'The whole star is lit!'
     : perfect ? 'A perfect mirror!' : 'Nice practice!';
@@ -935,13 +935,13 @@ function setTheoryHold(progress) {
 const FEEDBACK = {
   listen: { text: 'Listen…', cls: 'listen' },
   sing: { text: 'Sing the note', cls: 'sing' },
-  good: { text: 'Hold it right there…', cls: 'good' },
-  high: { text: '↓ A little lower', cls: 'off' },
-  low: { text: '↑ A little higher', cls: 'off' },
-  success: { text: '✦ Beautiful ✦', cls: 'success' },
-  home: { text: 'Hear home: do · mi · sol · do', cls: 'listen' },
-  octLow: { text: '↑ Right note — sing it an octave higher', cls: 'off' },
-  octHigh: { text: '↓ Right note — sing it an octave lower', cls: 'off' },
+  good: { text: 'Hold it…', cls: 'good' },
+  high: { text: 'A little lower', cls: 'off' },
+  low: { text: 'A little higher', cls: 'off' },
+  success: { text: 'Beautiful', cls: 'success' },
+  home: { text: 'Home: do, mi, sol, do', cls: 'listen' },
+  octLow: { text: 'Right note. Now an octave higher.', cls: 'off' },
+  octHigh: { text: 'Right note. Now an octave lower.', cls: 'off' },
 };
 
 function setFeedback(kind) {

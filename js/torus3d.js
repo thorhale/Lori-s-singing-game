@@ -130,7 +130,7 @@ export class NoteTorus {
 
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.7);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.4, 0.72);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -177,7 +177,7 @@ export class NoteTorus {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.dust = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: 0xe8c47f, size: 0.045, transparent: true, opacity: 0.55,
+      color: 0xe8c47f, size: 0.04, transparent: true, opacity: 0.22,
       depthWrite: false, blending: THREE.AdditiveBlending,
     }));
     this.scene.add(this.dust);
