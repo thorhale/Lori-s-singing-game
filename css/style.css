@@ -7,12 +7,15 @@
 
 /* ------------------------------------------------------------------ tokens */
 :root {
-  --bg: #0f0e0c;
-  --bg-2: #17150f;
+  --bg: #160a26;
+  --bg-2: #1f0f36;
+  --purple: #6b3fa0;
+  --purple-hi: #9b6fd6;
+  --purple-glow: rgba(155, 111, 214, 0.35);
 
-  --ink: #f3ead8;
-  --muted: #b5a88f;
-  --faint: #7d725f;
+  --ink: #f6eedf;
+  --muted: #c4b3d9;
+  --faint: #8c7aa8;
 
   --gold: #e9c27a;
   --gold-hi: #f7dca0;
@@ -30,13 +33,13 @@
   --good-soft: rgba(111, 224, 166, 0.20);
   --warn: #f2c46d;
 
-  --glass: rgba(22, 20, 16, 0.74);
-  --glass-2: rgba(36, 32, 25, 0.72);
+  --glass: rgba(32, 14, 56, 0.74);
+  --glass-2: rgba(48, 22, 82, 0.76);
   --hair: rgba(233, 194, 122, 0.16);
   --hair-2: rgba(233, 194, 122, 0.30);
 
   /* staff "card": dark slate with cream lines */
-  --card: #15130f;
+  --card: #1b0d30;
   --card-ink: #efe3c6;
   --staff: rgba(233, 214, 170, 0.55);
 
@@ -57,7 +60,7 @@ html, body { height: 100%; }
 body {
   font-family: var(--sans);
   color: var(--ink);
-  background: radial-gradient(90% 60% at 50% 40%, #1d1a14 0%, var(--bg) 70%);
+  background: radial-gradient(90% 60% at 50% 40%, #33175a 0%, var(--bg) 70%);
   background-attachment: fixed;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -77,7 +80,7 @@ body {
 .vignette {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background:
-    radial-gradient(120% 75% at 50% 45%, transparent 45%, rgba(8, 7, 6, 0.85) 100%);
+    radial-gradient(120% 75% at 50% 45%, transparent 45%, rgba(9, 3, 18, 0.85) 100%);
   transition: background 0.9s ease;
 }
 /* Dim the torus behind busy screens so text stays easy to read. */
@@ -87,7 +90,7 @@ body[data-screen="screen-game"] #torus-canvas,
 body[data-screen="screen-theory"] #torus-canvas,
 body[data-screen="screen-range"] #torus-canvas { opacity: 0.8; }
 body[data-screen="screen-summary"] .vignette {
-  background: radial-gradient(110% 70% at 50% 50%, rgba(8, 7, 6, 0.25) 30%, rgba(8, 7, 6, 0.9) 100%);
+  background: radial-gradient(110% 70% at 50% 50%, rgba(9, 3, 18, 0.25) 30%, rgba(9, 3, 18, 0.9) 100%);
 }
 body.no-webgl #torus-canvas { display: none; }
 
@@ -187,7 +190,7 @@ h3 { font-size: 1.15rem; }
 .btn.primary:hover { filter: brightness(1.06); box-shadow: 0 0 0 1px rgba(0,0,0,.3), 0 12px 36px rgba(233,194,122,.5), inset 0 1px 0 rgba(255,255,255,.55); }
 .btn.accent {
   color: var(--gold-hi); border-color: var(--hair-2);
-  background: linear-gradient(180deg, rgba(60, 50, 32, 0.8), rgba(30, 26, 19, 0.8));
+  background: linear-gradient(180deg, rgba(96, 52, 150, 0.85), rgba(50, 22, 86, 0.85));
 }
 .btn.ghost { color: var(--muted); }
 .btn.big { min-height: 60px; font-size: 1.05rem; border-radius: var(--r-lg); padding: 0 var(--s6); }
@@ -232,7 +235,7 @@ h3 { font-size: 1.15rem; }
   position: relative; width: 100%;
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(233, 194, 122, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(26, 23, 17, 0.95), rgba(15, 13, 10, 0.96));
+    linear-gradient(180deg, rgba(40, 19, 70, 0.95), rgba(22, 10, 40, 0.96));
   border: 1px solid var(--hair-2); border-radius: var(--r-lg);
   padding: var(--s3) var(--s3) var(--s1);
   box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 230, 180, 0.08);
@@ -354,7 +357,7 @@ h3 { font-size: 1.15rem; }
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   filter: drop-shadow(0 0 10px var(--gold-glow));
 }
-.level-card.locked .level-emoji { background: linear-gradient(180deg, #5a5142, #3a3328); color: var(--muted); filter: none; }
+.level-card.locked .level-emoji { background: linear-gradient(180deg, #4a3266, #2c1a44); color: var(--muted); filter: none; }
 .level-text, .sc-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .level-name, .sc-name {
   font-family: var(--serif-display); font-weight: 600; font-size: 1rem;
@@ -394,7 +397,7 @@ h3 { font-size: 1.15rem; }
   width: 48px; height: 54px; min-width: 0; padding: 0; border: none; border-radius: 0;
   display: grid; place-items: center;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: color-mix(in srgb, var(--pc, var(--gold)) 22%, #1a1712);
+  background: color-mix(in srgb, var(--pc, var(--gold)) 22%, #1d0e33);
   color: var(--pc, var(--ink));
 }
 .chip-row.roots .chip.selected {
@@ -412,7 +415,7 @@ h3 { font-size: 1.15rem; }
 /* --------------------------------------------------------------- range finder */
 .range-display { position: relative; width: 168px; height: 168px; display: grid; place-items: center; }
 .hold-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-.ring-bg { fill: rgba(15, 13, 10, 0.6); stroke: rgba(233, 194, 122, 0.18); stroke-width: 5; }
+.ring-bg { fill: rgba(22, 10, 40, 0.6); stroke: rgba(233, 194, 122, 0.18); stroke-width: 5; }
 .ring-fg {
   fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round;
   filter: drop-shadow(0 0 6px var(--gold));
@@ -448,14 +451,14 @@ h3 { font-size: 1.15rem; }
 }
 .theory-mood { font-family: var(--serif-text); font-style: italic; color: var(--muted); font-size: 1.02rem; margin-top: 2px; }
 
-.staff-card.scroll-card { padding: var(--s2) 0 var(--s1); overflow: hidden; background: #16140f; }
+.staff-card.scroll-card { padding: var(--s2) 0 var(--s1); overflow: hidden; background: #1c0d31; }
 .scale-staff { position: relative; }
 .scale-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .scale-scroll::-webkit-scrollbar { display: none; }
 .scale-svg { display: block; }
 .scale-cap {
   position: absolute; top: 0; left: 0;
-  background: linear-gradient(90deg, #16140f 80%, rgba(22, 20, 15, 0));
+  background: linear-gradient(90deg, #1c0d31 80%, rgba(28, 13, 49, 0));
 }
 .snote-head { fill: rgba(233, 214, 170, 0.28); transition: fill 0.2s ease; }
 .snote-label {
@@ -471,13 +474,13 @@ h3 { font-size: 1.15rem; }
 
 .theory-done {
   position: fixed; inset: 0; z-index: 8; padding: var(--s5);
-  background: rgba(8, 7, 6, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  background: rgba(9, 3, 18, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center;
   animation: screen-in 0.4s ease both;
 }
 .theory-done-card {
   width: 100%; max-width: 360px; text-align: center;
-  background: linear-gradient(180deg, rgba(34, 30, 22, 0.94), rgba(18, 16, 12, 0.94));
+  background: linear-gradient(180deg, rgba(50, 24, 84, 0.95), rgba(24, 11, 42, 0.95));
   border: 1px solid var(--hair-2); border-radius: var(--r-lg);
   padding: var(--s6) var(--s5); box-shadow: var(--shadow-pop), 0 0 40px rgba(233, 194, 122, 0.1);
   display: flex; flex-direction: column; gap: var(--s3);
@@ -488,12 +491,12 @@ h3 { font-size: 1.15rem; }
 /* --------------------------------------------------------------- settings sheet */
 .sheet {
   position: fixed; inset: 0; z-index: 10;
-  background: rgba(5, 4, 3, 0.6); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  background: rgba(8, 3, 16, 0.6); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   display: flex; align-items: flex-end; justify-content: center;
 }
 .sheet-body {
   width: 100%; max-width: 460px;
-  background: linear-gradient(180deg, rgba(34, 30, 22, 0.97), rgba(16, 14, 11, 0.98));
+  background: linear-gradient(180deg, rgba(50, 24, 84, 0.97), rgba(22, 10, 38, 0.98));
   border: 1px solid var(--hair-2); border-bottom: none;
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   padding: var(--s5) var(--s5) calc(var(--s5) + env(safe-area-inset-bottom));
@@ -525,7 +528,7 @@ body[data-screen="screen-mirror"] #torus-canvas,
 body.mirror-mode[data-screen="screen-theory"] #torus-canvas { opacity: 1; filter: none; }
 body[data-screen="screen-mirror"] .vignette,
 body.mirror-mode .vignette {
-  background: radial-gradient(130% 80% at 50% 30%, transparent 50%, rgba(8, 7, 6, 0.8) 100%);
+  background: radial-gradient(130% 80% at 50% 30%, transparent 50%, rgba(9, 3, 18, 0.8) 100%);
 }
 
 .mini-star { color: var(--gold-hi); font-size: 1.1rem; letter-spacing: 0; text-shadow: 0 0 10px var(--gold); }
@@ -604,9 +607,17 @@ body.finale #torus-canvas { opacity: 1; filter: none; }
   position: fixed; left: var(--s4); right: var(--s4); margin: 0 auto;
   bottom: max(var(--s5), env(safe-area-inset-bottom)); z-index: 20; max-width: 420px;
   display: flex; align-items: center; gap: var(--s3);
-  background: linear-gradient(180deg, rgba(40, 35, 26, 0.97), rgba(22, 20, 15, 0.97));
+  background: linear-gradient(180deg, rgba(56, 28, 94, 0.97), rgba(28, 13, 49, 0.97));
   border: 1px solid var(--hair-2); border-radius: var(--r-md); padding: var(--s3) var(--s4);
   box-shadow: var(--shadow-pop); animation: sheet-up 0.35s ease both;
 }
 .toast-text { flex: 1; font-family: var(--serif-text); font-size: 1.1rem; color: var(--ink); }
 .toast-action { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: #2a2012; border-color: transparent; }
+
+/* ---------------------------------------------------------- teaching aids */
+.note-label .solfege {
+  font-family: var(--serif-text); font-style: italic; font-weight: 600; font-size: 0.62em;
+  color: var(--purple-hi); letter-spacing: 0.04em; margin-left: 0.15em; text-transform: lowercase;
+}
+/* Challenge mode: sing by ear — the tuner is hidden. */
+body.challenge .meter { visibility: hidden; height: 0; margin: 0; }

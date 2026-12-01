@@ -71,13 +71,13 @@ export class NoteTorus {
     this.canvas = canvas;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     if (!renderer.getContext()) throw new Error('no WebGL');
-    renderer.setClearColor(0x0f0e0c, 1);
+    renderer.setClearColor(0x160a26, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     this.renderer = renderer;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x0f0e0c, 0.045);
+    this.scene.fog = new THREE.FogExp2(0x160a26, 0.045);
     // A soft studio reflection so the bronze reads as metal, not plastic.
     const pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -88,7 +88,7 @@ export class NoteTorus {
     const key = new THREE.DirectionalLight(0xffe2b0, 1.35);
     key.position.set(3, 8, 5);
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7fa8f4, 0.7);
+    const rim = new THREE.DirectionalLight(0xb07cff, 1.1); // violet back-light
     rim.position.set(-6, -3, -4);
     this.scene.add(rim);
     // Travels with the camera; only switched on inside the tube.

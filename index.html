@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" style="background:#0f0e0c">
+<html lang="en" style="background:#160a26">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#0f0e0c">
+  <meta name="theme-color" content="#160a26">
   <title>Lori’s Singing Game</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
@@ -224,6 +224,7 @@
 
       <div class="play-footer">
         <button id="btn-hear" class="btn primary">Hear it</button>
+        <button id="btn-home" class="btn ghost" aria-label="Hear the home chord">Home</button>
         <button id="btn-skip" class="btn ghost">Skip ›</button>
       </div>
     </section>
@@ -265,6 +266,14 @@
       <label class="toggle">
         <input type="checkbox" id="setting-autoref">
         Play the note for me automatically
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="setting-solfege">
+        Show do-re-mi names
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="setting-challenge">
+        Challenge: hide the tuner (sing by ear)
       </label>
       <button id="btn-settings-range" class="btn ghost">Redo my range finder</button>
       <button id="btn-settings-close" class="btn primary">Done</button>
