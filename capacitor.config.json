@@ -3,7 +3,7 @@
   "appName": "Lori's Singing Game",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#160a26",
+    "backgroundColor": "#0c0716",
     "allowMixedContent": false
   },
   "server": {

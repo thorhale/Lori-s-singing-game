@@ -1,15 +1,8 @@
-// Offline + install plumbing, modelled on the Psychro planner:
-//   - registers sw.js and keeps asking whether a new version exists (on load,
-//     when the app comes back to the foreground, and every 30 minutes);
-//   - shows a toast with a one-tap Reload when a new version is ready;
-//   - offers to install: the browser's own install prompt where it exists,
-//     plus a direct link to the Android app (.apk) built by GitHub Actions.
-// Inside the Android app (Capacitor) none of this applies: its files ship
-// inside the app, so it skips the worker and the banner entirely.
+// Offline + install plumbing:
+//   - registers sw.js and checks for updates on load, foreground, and every 30 min
+//   - shows a clean "New version ready — Reload" toast using SKIP_WAITING handshake
+//   - offers install prompt / iOS Add to Home Screen / Android APK link.
 
-// Served from this same site (the Pages deploy copies in the newest release):
-// a github.com link opens in the GitHub app or an in-app browser on many
-// phones and never downloads; a same-site file downloads like any other.
 export const APK_URL = 'lori-singing-game.apk';
 
 const DISMISS_KEY = 'lori.installDismissed';
@@ -31,8 +24,6 @@ function toast(text, action) {
   el.classList.remove('hidden');
 }
 
-// Raw (unbuilt) copies cannot list every module in sw.js, so hand the worker
-// everything this page actually loaded.
 function warmCache(worker) {
   if (!worker) return;
   const urls = [location.href, ...performance.getEntriesByType('resource')
@@ -48,19 +39,31 @@ export function registerWorker() {
     else window.addEventListener('load', () => warmCache(reg.active), { once: true });
   });
 
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+
   navigator.serviceWorker.register('sw.js').then((reg) => {
     let told = false;
-    const offerReload = () => {
+    const offerReload = (worker) => {
       if (told) return;
       told = true;
-      toast('A new version is ready.', { label: 'Reload', onClick: () => location.reload() });
+      toast('A new version is ready.', {
+        label: 'Reload',
+        onClick: () => {
+          if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+          else location.reload();
+        },
+      });
     };
-    // A new worker may already be waiting by the time this runs.
-    if (reg.waiting && navigator.serviceWorker.controller) offerReload();
+    if (reg.waiting && navigator.serviceWorker.controller) offerReload(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const next = reg.installing;
       next?.addEventListener('statechange', () => {
-        if (next.state === 'installed' && navigator.serviceWorker.controller) offerReload();
+        if (next.state === 'installed' && navigator.serviceWorker.controller) offerReload(next);
       });
     });
     const check = () => {
@@ -69,7 +72,7 @@ export function registerWorker() {
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
     setInterval(check, 30 * 60 * 1000);
-  }).catch(() => { /* offline support is an enhancement; the game runs without it */ });
+  }).catch(() => {});
 }
 
 export function offerInstall() {
@@ -79,7 +82,7 @@ export function offerInstall() {
   try {
     const t = +(localStorage.getItem(DISMISS_KEY) ?? 0);
     if (t && Date.now() - t < DISMISS_DAYS * 86400000) return;
-  } catch { /* storage blocked: just show it */ }
+  } catch { /* storage blocked */ }
 
   const title = document.getElementById('install-title');
   const sub = document.getElementById('install-sub');
@@ -97,7 +100,7 @@ export function offerInstall() {
 
   if (isIOS()) {
     title.textContent = 'Add to Home Screen';
-    sub.textContent = 'Tap Share, then “Add to Home Screen”. Opens full screen, works offline.';
+    sub.textContent = 'Tap Share, then “Add to Home Screen”. Opens full screen and works offline.';
     go.classList.add('hidden');
     show();
     return;
@@ -119,8 +122,6 @@ export function offerInstall() {
   });
   window.addEventListener('appinstalled', () => banner.classList.add('hidden'));
 
-  // The browser only fires beforeinstallprompt when its own rules are met, so
-  // on Android still offer the .apk shortly after load.
   setTimeout(() => {
     if (prompt || !isAndroid()) return;
     sub.textContent = 'Download the Android app, or use ⋮ → “Install app” in Chrome.';
